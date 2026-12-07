@@ -55,7 +55,7 @@ use crate::{
     PendingTransactionError, Provider, ProviderCall, ProviderLayer, RootProvider, RpcWithBlock,
     SendableTxErr,
 };
-use alloy_json_rpc::{RpcError, RpcRecv};
+use alloy_json_rpc::{codec::RawValue, RpcError, RpcRecv};
 use alloy_network::{AnyNetwork, Ethereum, Network};
 use alloy_primitives::{Bytes, U64};
 use alloy_rpc_types_eth::{
@@ -67,7 +67,6 @@ use alloy_rpc_types_eth::{
 use alloy_transport::{TransportError, TransportResult};
 use async_trait::async_trait;
 use futures_utils_wasm::impl_future;
-use serde_json::value::RawValue;
 use std::marker::PhantomData;
 
 /// The recommended filler, a preconfigured set of layers handling gas estimation, nonce

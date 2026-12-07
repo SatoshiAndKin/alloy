@@ -685,7 +685,7 @@ mod tests {
 
     /// Helper to create a successful response with given data
     fn success_response(data: &str) -> ResponsePayload {
-        let raw = serde_json::value::RawValue::from_string(format!("\"{}\"", data)).unwrap();
+        let raw = alloy_json_rpc::codec::RawValue::from_string(format!("\"{}\"", data)).unwrap();
         ResponsePayload::Success(raw)
     }
 
@@ -767,11 +767,7 @@ mod tests {
         let transports = vec![transport_a.clone(), transport_b.clone()];
         let mut fallback_service = FallbackService::new(transports, 2);
 
-        let request = Request::new(
-            "eth_sendRawTransactionSync",
-            Id::Number(1),
-            [serde_json::Value::String("0xabcdef".to_string())],
-        );
+        let request = Request::new("eth_sendRawTransactionSync", Id::Number(1), ["0xabcdef"]);
         let serialized = request.serialize().unwrap();
         let request_packet = RequestPacket::Single(serialized);
 
@@ -823,11 +819,7 @@ mod tests {
         let transports = vec![transport_a.clone(), transport_b.clone()];
         let mut fallback_service = FallbackService::new(transports, 2);
 
-        let request = Request::new(
-            "eth_sendRawTransaction",
-            Id::Number(1),
-            [serde_json::Value::String("0xabcdef".to_string())],
-        );
+        let request = Request::new("eth_sendRawTransaction", Id::Number(1), ["0xabcdef"]);
         let serialized = request.serialize().unwrap();
         let request_packet = RequestPacket::Single(serialized);
 
@@ -883,11 +875,7 @@ mod tests {
         // 1. eth_blockNumber (deterministic, normally parallel)
         // 2. eth_sendRawTransactionSync (non-deterministic, requires sequential)
         let request1 = Request::new("eth_blockNumber", Id::Number(1), ());
-        let request2 = Request::new(
-            "eth_sendRawTransactionSync",
-            Id::Number(2),
-            [serde_json::Value::String("0xabcdef".to_string())],
-        );
+        let request2 = Request::new("eth_sendRawTransactionSync", Id::Number(2), ["0xabcdef"]);
 
         let batch = vec![request1.serialize().unwrap(), request2.serialize().unwrap()];
         let request_packet = RequestPacket::Batch(batch);

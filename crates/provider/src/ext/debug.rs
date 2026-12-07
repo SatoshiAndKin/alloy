@@ -112,7 +112,7 @@ pub trait DebugApi<N: Network = Ethereum>: Send + Sync {
         &self,
         hash: TxHash,
         trace_options: GethDebugTracingOptions,
-    ) -> TransportResult<serde_json::Value>;
+    ) -> TransportResult<alloy_json_rpc::codec::Value>;
 
     /// Reruns the transaction specified by the hash and returns the trace as a call frame.
     ///
@@ -164,7 +164,7 @@ pub trait DebugApi<N: Network = Ethereum>: Send + Sync {
         tx: N::TransactionRequest,
         block: BlockId,
         trace_options: GethDebugTracingCallOptions,
-    ) -> TransportResult<serde_json::Value>;
+    ) -> TransportResult<alloy_json_rpc::codec::Value>;
 
     /// Reruns the transaction specified by the hash and returns the trace as a call frame.
     ///
@@ -296,7 +296,7 @@ pub trait DebugApi<N: Network = Ethereum>: Send + Sync {
         bundles: Vec<Bundle>,
         state_context: StateContext,
         trace_options: GethDebugTracingCallOptions,
-    ) -> TransportResult<Vec<Vec<serde_json::Value>>>;
+    ) -> TransportResult<Vec<Vec<alloy_json_rpc::codec::Value>>>;
 
     /// Same as `debug_trace_call_many` but returns the traces as call frames.
     ///
@@ -462,8 +462,8 @@ where
         &self,
         hash: TxHash,
         trace_options: GethDebugTracingOptions,
-    ) -> TransportResult<serde_json::Value> {
-        self.debug_trace_transaction_as::<serde_json::Value>(hash, trace_options).await
+    ) -> TransportResult<alloy_json_rpc::codec::Value> {
+        self.debug_trace_transaction_as::<alloy_json_rpc::codec::Value>(hash, trace_options).await
     }
 
     async fn debug_trace_transaction_call(
@@ -491,8 +491,8 @@ where
         tx: N::TransactionRequest,
         block: BlockId,
         trace_options: GethDebugTracingCallOptions,
-    ) -> TransportResult<serde_json::Value> {
-        self.debug_trace_call_as::<serde_json::Value>(tx, block, trace_options).await
+    ) -> TransportResult<alloy_json_rpc::codec::Value> {
+        self.debug_trace_call_as::<alloy_json_rpc::codec::Value>(tx, block, trace_options).await
     }
 
     async fn debug_trace_call_callframe(
@@ -564,9 +564,13 @@ where
         bundles: Vec<Bundle>,
         state_context: StateContext,
         trace_options: GethDebugTracingCallOptions,
-    ) -> TransportResult<Vec<Vec<serde_json::Value>>> {
-        self.debug_trace_call_many_as::<serde_json::Value>(bundles, state_context, trace_options)
-            .await
+    ) -> TransportResult<Vec<Vec<alloy_json_rpc::codec::Value>>> {
+        self.debug_trace_call_many_as::<alloy_json_rpc::codec::Value>(
+            bundles,
+            state_context,
+            trace_options,
+        )
+        .await
     }
 
     async fn debug_trace_call_many_callframe(

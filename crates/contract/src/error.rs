@@ -2,8 +2,7 @@ use alloy_dyn_abi::Error as AbiError;
 use alloy_primitives::{Bytes, Selector};
 use alloy_provider::{MulticallError, PendingTransactionError};
 use alloy_sol_types::{SolError, SolInterface};
-use alloy_transport::{RpcError, TransportError, TransportErrorKind};
-use serde_json::value::RawValue;
+use alloy_transport::{codec::RawValue, RpcError, TransportError, TransportErrorKind};
 use thiserror::Error;
 
 /// Dynamic contract result type.

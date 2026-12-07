@@ -1,6 +1,5 @@
-use alloy_json_rpc::PubSubItem;
+use alloy_json_rpc::{codec::RawValue, PubSubItem};
 use alloy_transport::{TransportError, TransportErrorKind};
-use serde_json::value::RawValue;
 use std::time::Duration;
 use tokio::sync::{
     mpsc,

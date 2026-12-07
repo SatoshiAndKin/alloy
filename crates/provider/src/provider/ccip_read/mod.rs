@@ -457,7 +457,7 @@ fn extract_offchain_lookup(
     if raw.get().len() > max_json_size {
         return Ok(None);
     }
-    let Ok(value) = serde_json::from_str(raw.get()) else {
+    let Ok(value) = alloy_json_rpc::codec::from_str(raw.get()) else {
         return Ok(None);
     };
     let Some(data) = find_offchain_lookup(&value) else {
@@ -474,16 +474,11 @@ fn extract_offchain_lookup(
 
 /// Finds the first hex string carrying the `OffchainLookup` selector in a JSON-RPC error's data,
 /// which nodes nest in different shapes.
-fn find_offchain_lookup(value: &serde_json::Value) -> Option<Bytes> {
-    match value {
-        serde_json::Value::String(value) => {
-            let data: Bytes = value.parse().ok()?;
-            data.starts_with(abi::OffchainLookup::SELECTOR.as_slice()).then_some(data)
-        }
-        serde_json::Value::Object(values) => values.values().find_map(find_offchain_lookup),
-        serde_json::Value::Array(values) => values.iter().find_map(find_offchain_lookup),
-        _ => None,
-    }
+fn find_offchain_lookup(value: &alloy_json_rpc::codec::Value) -> Option<Bytes> {
+    alloy_json_rpc::codec::dom::find_string(value, |text| {
+        let data: Bytes = text.parse().ok()?;
+        data.starts_with(abi::OffchainLookup::SELECTOR.as_slice()).then_some(data)
+    })
 }
 
 /// Encodes a failed batch request as ENSIP-21 error data.
@@ -622,7 +617,7 @@ mod tests {
     fn revert_error(data: Bytes) -> ErrorPayload {
         ErrorPayload::internal_error_with_message_and_obj(
             "call failed".into(),
-            serde_json::value::to_raw_value(&data).unwrap(),
+            alloy_json_rpc::codec::to_raw_value(&data).unwrap(),
         )
     }
 

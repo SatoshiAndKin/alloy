@@ -16,7 +16,7 @@ fn block_request() -> RequestPacket {
 }
 
 fn precondition_failure() -> ErrorPayload {
-    serde_json::from_str(r#"{"code":-32603,"message":"precondition failure"}"#).unwrap()
+    alloy_json_rpc::codec::from_str(r#"{"code":-32603,"message":"precondition failure"}"#).unwrap()
 }
 
 #[tokio::test]
@@ -30,7 +30,10 @@ async fn transient_precondition_failure_recovers() {
 
     let response = service.call(block_request()).await.unwrap();
     assert_eq!(
-        serde_json::to_value(&response.responses()[0]).unwrap(),
+        alloy_json_rpc::codec::from_str::<serde_json::Value>(
+            &alloy_json_rpc::codec::to_string(&response.responses()[0]).unwrap(),
+        )
+        .unwrap(),
         serde_json::json!({"jsonrpc": "2.0", "id": 1, "result": block}),
     );
     assert_eq!(asserter.requests().len(), 2);

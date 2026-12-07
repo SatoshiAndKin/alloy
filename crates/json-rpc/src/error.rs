@@ -1,6 +1,5 @@
-use crate::{ErrorPayload, RpcRecv};
+use crate::{codec::RawValue, ErrorPayload, RpcRecv};
 use alloy_primitives::B256;
-use serde_json::value::RawValue;
 
 /// A transport error that may carry a JSON-RPC error in its raw response body.
 ///
@@ -45,7 +44,7 @@ pub enum RpcError<E, ErrResp = Box<RawValue>> {
         // To avoid accidentally confusing ser and deser errors, we do not use
         // the `#[from]` tag.
         #[source]
-        serde_json::Error,
+        crate::codec::Error,
     ),
     /// JSON deserialization error.
     #[error("deserialization error: {err}\n{text}")]
@@ -54,7 +53,7 @@ pub enum RpcError<E, ErrResp = Box<RawValue>> {
         // To avoid accidentally confusing ser and deser errors, we do not use
         // the `#[from]` tag.
         #[source]
-        err: serde_json::Error,
+        err: crate::codec::Error,
         /// For deser errors, the text that failed to deserialize.
         text: String,
     },
@@ -89,17 +88,17 @@ where
         Self::LocalUsageError(err.into())
     }
 
-    /// Instantiate a new `DeserError` from a [`serde_json::Error`] and the
+    /// Instantiate a new `DeserError` from a [`crate::codec::Error`] and the
     /// text. This should be called when the error occurs during
     /// deserialization.
     ///
     /// Note: This will check if the response is actually an [ErrorPayload], if so it will return a
     /// [RpcError::ErrorResp].
-    pub fn deser_err(err: serde_json::Error, text: impl AsRef<str>) -> Self {
+    pub fn deser_err(err: crate::codec::Error, text: impl AsRef<str>) -> Self {
         let text = text.as_ref();
 
         // check if the response is actually an `ErrorPayload`
-        if let Ok(err) = serde_json::from_str::<ErrorPayload<ErrResp>>(text) {
+        if let Ok(err) = crate::codec::from_str::<ErrorPayload<ErrResp>>(text) {
             return Self::ErrorResp(err);
         }
 
@@ -108,9 +107,9 @@ where
 }
 
 impl<E, ErrResp> RpcError<E, ErrResp> {
-    /// Instantiate a new `SerError` from a [`serde_json::Error`]. This
+    /// Instantiate a new `SerError` from a [`crate::codec::Error`]. This
     /// should be called when the error occurs during serialization.
-    pub const fn ser_err(err: serde_json::Error) -> Self {
+    pub const fn ser_err(err: crate::codec::Error) -> Self {
         Self::SerError(err)
     }
 
@@ -222,7 +221,7 @@ impl<E> RpcError<E, Box<RawValue>> {
     ///
     /// // Simulate an EIP-7966 error response
     /// let json = r#"{"code":5,"message":"insufficient funds","data":"0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef"}"#;
-    /// let error_payload: ErrorPayload = serde_json::from_str(json).unwrap();
+    /// let error_payload: ErrorPayload = alloy_json_rpc::codec::from_str(json).unwrap();
     /// let rpc_error: RpcError<(), _> = RpcError::ErrorResp(error_payload);
     ///
     /// if let Some(tx_hash) = rpc_error.tx_hash_data() {

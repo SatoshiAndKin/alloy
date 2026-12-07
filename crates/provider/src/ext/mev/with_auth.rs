@@ -105,7 +105,7 @@ where
     fn into_future(self) -> Self::IntoFuture {
         if let Some(signer) = self.signer {
             let fut = async move {
-                let body = serde_json::to_string(&self.inner.request())
+                let body = alloy_json_rpc::codec::to_string(&self.inner.request())
                     .map_err(TransportErrorKind::custom)?;
                 let signature = sign_flashbots_payload(body, &signer)
                     .await

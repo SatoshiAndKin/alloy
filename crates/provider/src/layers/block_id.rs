@@ -6,7 +6,7 @@ use crate::{
     ProviderCall, ProviderLayer, RootProvider, RpcWithBlock, SendableTx,
 };
 use alloy_eips::{eip7928::BlockAccessList, BlockId, BlockNumberOrTag};
-use alloy_json_rpc::RpcRecv;
+use alloy_json_rpc::{codec::RawValue, RpcRecv};
 use alloy_network::Network;
 use alloy_primitives::{
     Address, BlockHash, BlockNumber, Bytes, StorageKey, StorageValue, TxHash, B256, U128, U256, U64,
@@ -23,7 +23,6 @@ use alloy_rpc_types_eth::{
 };
 use alloy_transport::TransportResult;
 use async_trait::async_trait;
-use serde_json::value::RawValue;
 use std::{borrow::Cow, marker::PhantomData};
 
 /// A layer that sets a default [`BlockId`] for RPC methods that support block parameters.

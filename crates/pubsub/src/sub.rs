@@ -1,7 +1,7 @@
+use alloy_json_rpc::codec::RawValue;
 use alloy_primitives::B256;
 use futures::{ready, Stream, StreamExt};
 use serde::de::DeserializeOwned;
-use serde_json::value::RawValue;
 use std::{pin::Pin, task};
 use tokio::sync::broadcast;
 use tokio_stream::wrappers::{errors::BroadcastStreamRecvError, BroadcastStream};
@@ -105,7 +105,7 @@ pub enum SubscriptionItem<T> {
 
 impl<T: DeserializeOwned> From<Box<RawValue>> for SubscriptionItem<T> {
     fn from(value: Box<RawValue>) -> Self {
-        serde_json::from_str(value.get()).map_or_else(
+        alloy_json_rpc::codec::from_str(value.get()).map_or_else(
             |_| {
                 trace!(value = value.get(), "Received unexpected value in subscription.");
                 Self::Other(value)
@@ -124,7 +124,7 @@ impl<T: DeserializeOwned> From<Box<RawValue>> for SubscriptionItem<T> {
 /// - The [`Subscription::recv_any`] and its variants will yield unexpected types as
 ///   [`SubscriptionItem::Other`].
 /// - The [`Subscription::recv_result`] and its variants will attempt to deserialize the
-///   notifications and yield the `serde_json::Result` of the deserialization.
+///   notifications and yield the `alloy_json_rpc::codec::Result` of the deserialization.
 ///
 /// The receiver methods propagate broadcast lag errors. The typed stream
 /// adapters log and skip lag errors; [`SubscriptionStream`] also skips values
@@ -316,8 +316,8 @@ impl<T: DeserializeOwned> Subscription<T> {
     /// [`blocking_recv`]: broadcast::Receiver::blocking_recv
     pub fn blocking_recv_result(
         &mut self,
-    ) -> Result<Result<T, serde_json::Error>, broadcast::error::RecvError> {
-        self.inner.blocking_recv().map(|value| serde_json::from_str(value.get()))
+    ) -> Result<Result<T, alloy_json_rpc::codec::Error>, broadcast::error::RecvError> {
+        self.inner.blocking_recv().map(|value| alloy_json_rpc::codec::from_str(value.get()))
     }
 
     /// Wrapper for [`recv`]. Await an item from the channel, deserializing the
@@ -326,8 +326,8 @@ impl<T: DeserializeOwned> Subscription<T> {
     /// [`recv`]: broadcast::Receiver::recv
     pub async fn recv_result(
         &mut self,
-    ) -> Result<Result<T, serde_json::Error>, broadcast::error::RecvError> {
-        self.inner.recv().await.map(|value| serde_json::from_str(value.get()))
+    ) -> Result<Result<T, alloy_json_rpc::codec::Error>, broadcast::error::RecvError> {
+        self.inner.recv().await.map(|value| alloy_json_rpc::codec::from_str(value.get()))
     }
 
     /// Wrapper for [`try_recv`]. Attempt to receive a message from the channel
@@ -336,8 +336,8 @@ impl<T: DeserializeOwned> Subscription<T> {
     /// [`try_recv`]: broadcast::Receiver::try_recv
     pub fn try_recv_result(
         &mut self,
-    ) -> Result<Result<T, serde_json::Error>, broadcast::error::TryRecvError> {
-        self.inner.try_recv().map(|value| serde_json::from_str(value.get()))
+    ) -> Result<Result<T, alloy_json_rpc::codec::Error>, broadcast::error::TryRecvError> {
+        self.inner.try_recv().map(|value| alloy_json_rpc::codec::from_str(value.get()))
     }
 }
 
@@ -419,7 +419,7 @@ impl<T: DeserializeOwned> Stream for SubscriptionStream<T> {
             let Some(value) = ready!(poll_next_notification(&this.id, &mut this.inner, cx)) else {
                 return task::Poll::Ready(None);
             };
-            match serde_json::from_str(value.get()) {
+            match alloy_json_rpc::codec::from_str(value.get()) {
                 Ok(item) => return task::Poll::Ready(Some(item)),
                 Err(err) => {
                     debug!(value = ?value.get(), %err, %self.id, "failed deserializing subscription item");
@@ -431,8 +431,9 @@ impl<T: DeserializeOwned> Stream for SubscriptionStream<T> {
 
 /// A stream of notifications from the server, identified by a local ID.
 ///
-/// This stream will attempt to deserialize the notifications and yield the [`serde_json::Result`]
-/// of the deserialization. Broadcast lag errors are logged and skipped.
+/// This stream will attempt to deserialize the notifications and yield the
+/// [`alloy_json_rpc::codec::Result`] of the deserialization. Broadcast lag errors are logged and
+/// skipped.
 #[derive(Debug)]
 pub struct SubResultStream<T> {
     id: B256,
@@ -448,7 +449,7 @@ impl<T> SubResultStream<T> {
 }
 
 impl<T: DeserializeOwned> Stream for SubResultStream<T> {
-    type Item = serde_json::Result<T>;
+    type Item = alloy_json_rpc::codec::Result<T>;
 
     fn poll_next(
         self: Pin<&mut Self>,
@@ -456,6 +457,6 @@ impl<T: DeserializeOwned> Stream for SubResultStream<T> {
     ) -> task::Poll<Option<Self::Item>> {
         let this = self.get_mut();
         poll_next_notification(&this.id, &mut this.inner, cx)
-            .map(|value| value.map(|value| serde_json::from_str(value.get())))
+            .map(|value| value.map(|value| alloy_json_rpc::codec::from_str(value.get())))
     }
 }

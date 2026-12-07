@@ -57,7 +57,8 @@ impl InFlight {
     pub fn fulfill(self, resp: Response) -> Option<(SubId, Self)> {
         if self.is_subscription() {
             if let ResponsePayload::Success(val) = resp.payload {
-                let sub_id: serde_json::Result<SubId> = serde_json::from_str(val.get());
+                let sub_id: alloy_json_rpc::codec::Result<SubId> =
+                    alloy_json_rpc::codec::from_str(val.get());
                 return match sub_id {
                     Ok(alias) => Some((alias, self)),
                     Err(e) => {

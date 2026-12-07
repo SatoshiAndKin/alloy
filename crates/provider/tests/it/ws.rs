@@ -53,7 +53,8 @@ async fn test_subscription_race_condition() -> Result<(), Box<dyn std::error::Er
 
         // Read the subscribe request.
         let msg = ws.next().await.unwrap().unwrap();
-        let req: serde_json::Value = serde_json::from_str(msg.to_text().unwrap()).unwrap();
+        let req: serde_json::Value =
+            alloy_json_rpc::codec::from_str(msg.to_text().unwrap()).unwrap();
         let id = req["id"].clone();
 
         // Respond with a subscription ID.
@@ -114,7 +115,8 @@ async fn debug_trace_chain_subscription() -> Result<(), Box<dyn std::error::Erro
         let mut ws = tokio_tungstenite::accept_async(stream).await.unwrap();
 
         let message = ws.next().await.unwrap().unwrap();
-        let request: serde_json::Value = serde_json::from_str(message.to_text().unwrap()).unwrap();
+        let request: serde_json::Value =
+            alloy_json_rpc::codec::from_str(message.to_text().unwrap()).unwrap();
         let id = request["id"].clone();
         request_tx.send(request).unwrap();
 
@@ -188,7 +190,8 @@ async fn ws_basic_auth_from_url() -> Result<(), Box<dyn std::error::Error>> {
 
         // Read the eth_blockNumber request and respond.
         let msg = ws.next().await.unwrap().unwrap();
-        let req: serde_json::Value = serde_json::from_str(msg.to_text().unwrap()).unwrap();
+        let req: serde_json::Value =
+            alloy_json_rpc::codec::from_str(msg.to_text().unwrap()).unwrap();
         let id = req["id"].clone();
 
         let resp = serde_json::json!({ "jsonrpc": "2.0", "id": id, "result": "0x1" });

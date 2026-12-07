@@ -9,10 +9,10 @@ use std::{error::Error, fmt, sync::Arc};
 /// Arbitrary boxed causes remain available through the returned error's [`Error::source`] chain,
 /// rather than through a direct downcast of the shared wrapper.
 ///
-/// Since [`serde_json::Error`] cannot be cloned, serialization and deserialization errors use an
-/// IO proxy. The proxy preserves the message, but its category is `Io` and its line and column are
-/// zero. The original serde error, including its category and location, remains in the source
-/// chain.
+/// Since [`alloy_json_rpc::codec::Error`] cannot be cloned, serialization and deserialization
+/// errors use an IO proxy. The proxy preserves the message, but its category is `Io` and its line
+/// and column are zero. The original serde error, including its category and location, remains in
+/// the source chain.
 #[derive(Clone, Debug)]
 pub struct SharedTransportError(Arc<TransportError>);
 
@@ -35,13 +35,17 @@ impl SharedTransportError {
             TransportError::LocalUsageError(_) => {
                 TransportError::LocalUsageError(Box::new(SharedSource(self.0.clone())))
             }
-            // serde_json errors are not cloneable. Keep their classification and retain the
+            // JSON codec errors are not cloneable. Keep their classification and retain the
             // original error, including its location and category, in the source chain.
-            TransportError::SerError(_) => TransportError::SerError(serde_json::Error::io(
-                std::io::Error::other(SharedSource(self.0.clone())),
-            )),
+            TransportError::SerError(_) => {
+                TransportError::SerError(alloy_json_rpc::codec::Error::io(std::io::Error::other(
+                    SharedSource(self.0.clone()),
+                )))
+            }
             TransportError::DeserError { text, .. } => TransportError::DeserError {
-                err: serde_json::Error::io(std::io::Error::other(SharedSource(self.0.clone()))),
+                err: alloy_json_rpc::codec::Error::io(std::io::Error::other(SharedSource(
+                    self.0.clone(),
+                ))),
                 text: text.clone(),
             },
             TransportError::Transport(error) => TransportError::Transport(match error {
@@ -153,7 +157,7 @@ mod tests {
 
     #[test]
     fn preserves_deserialization_error_text_and_source() {
-        let original = serde_json::from_str::<u64>("invalid").unwrap_err();
+        let original = alloy_json_rpc::codec::from_str::<u64>("invalid").unwrap_err();
         let message = original.to_string();
         let category = original.classify();
         let location = (original.line(), original.column());
@@ -173,7 +177,7 @@ mod tests {
         let mut source: &(dyn Error + 'static) = &error;
         loop {
             if let Some(original) =
-                source.downcast_ref::<serde_json::Error>().filter(|err| !err.is_io())
+                source.downcast_ref::<alloy_json_rpc::codec::Error>().filter(|err| !err.is_io())
             {
                 assert_eq!(original.classify(), category);
                 assert_eq!((original.line(), original.column()), location);

@@ -148,11 +148,12 @@ where
 mod params_tests {
     use super::*;
     use crate::RootProvider;
-    use alloy_json_rpc::{RequestPacket, Response, ResponsePacket, ResponsePayload};
+    use alloy_json_rpc::{
+        codec::RawValue, RequestPacket, Response, ResponsePacket, ResponsePayload,
+    };
     use alloy_network::Ethereum;
     use alloy_rpc_client::RpcClient;
     use alloy_transport::TransportFut;
-    use serde_json::value::RawValue;
     use std::sync::{Arc, Mutex};
 
     #[tokio::test]

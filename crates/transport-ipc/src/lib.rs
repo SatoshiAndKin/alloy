@@ -100,7 +100,7 @@ const CAPACITY: usize = 4096;
 /// A stream of JSON-RPC items, read from an [`AsyncRead`] stream.
 ///
 /// Yields an [`std::io::Error`] for invalid JSON, an incomplete value at EOF, or a
-/// read failure, then terminates. JSON errors retain the [`serde_json::Error`] as
+/// read failure, then terminates. JSON errors retain the [`alloy_json_rpc::codec::Error`] as
 /// their inner error; incomplete values have [`std::io::ErrorKind::UnexpectedEof`]
 /// and other JSON failures have [`std::io::ErrorKind::InvalidData`].
 /// Clean EOF, including trailing whitespace, terminates without an error.
@@ -114,8 +114,9 @@ const CAPACITY: usize = 4096;
 ///
 /// # async fn example() -> std::io::Result<()> {
 /// let input = br#"{"value":1}{"value":2}"#.as_slice();
-/// let values =
-///     ReadJsonStream::<_, serde_json::Value>::from(input).try_collect::<Vec<_>>().await?;
+/// let values = ReadJsonStream::<_, alloy_json_rpc::codec::Value>::from(input)
+///     .try_collect::<Vec<_>>()
+///     .await?;
 /// assert_eq!(values.len(), 2);
 /// # Ok(())
 /// # }
@@ -132,7 +133,7 @@ pub struct ReadJsonStream<T, Item = alloy_json_rpc::PubSubItem> {
     /// response is scanned once, not re-parsed from byte zero on every read.
     scanner: FrameScanner,
     /// `true` while the current value is incomplete. Small frames that
-    /// arrive in one read take the `serde_json` fast path; a partial parse
+    /// arrive in one read take the decoder fast path; a partial parse
     /// flips this so subsequent polls skip the wasted probe and only scan.
     partial: bool,
     /// Whether EOF or a terminal error has been observed.
@@ -183,14 +184,13 @@ where
         }
 
         loop {
-            // Complete small frames: one serde pass.
+            // Decode a complete frame from the available bytes.
             // A partial value flips `partial` so we do not re-parse the
             // growing buffer on every subsequent read.
             if !*this.partial && !this.buf.is_empty() {
-                let mut de = serde_json::Deserializer::from_slice(this.buf.as_ref()).into_iter();
-                match de.next() {
-                    Some(Ok(item)) => {
-                        this.buf.advance(de.byte_offset());
+                match alloy_json_rpc::codec::decode_prefix(this.buf.as_ref()) {
+                    Some(Ok((item, end))) => {
+                        this.buf.advance(end);
                         // The framer indexes into `buf`, so any advance resets it.
                         this.scanner.reset();
                         return Ready(Some(Ok(item)));
@@ -218,7 +218,7 @@ where
                 Scan::Frame(end) => {
                     debug!(buf_len = this.buf.len(), end, "Framed IPC JSON value");
                     let frame = &this.buf[..end];
-                    match serde_json::from_slice::<Item>(frame) {
+                    match alloy_json_rpc::codec::from_slice::<Item>(frame) {
                         Ok(item) => {
                             this.buf.advance(end);
                             this.scanner.reset();
@@ -240,8 +240,9 @@ where
                         Ok(0) => {
                             *this.finished = true;
                             if this.scanner.depth != 0 {
-                                let err = serde_json::from_slice::<serde_json::Value>(this.buf)
-                                    .unwrap_err();
+                                let err = alloy_json_rpc::codec::decode_prefix::<Item>(this.buf)
+                                    .and_then(std::result::Result::err)
+                                    .expect("incomplete JSON frame has a parser error");
                                 log_invalid_json(&err, this.buf.as_ref());
                                 return Ready(Some(Err(json_error(err))));
                             }
@@ -265,15 +266,16 @@ where
                         "IPC stream contained a non-object, non-array JSON value. NOTE: Buffer contents do not include invalid utf8.",
                     );
                     *this.finished = true;
-                    let err = serde_json::from_slice::<Item>(this.buf).err().map_or_else(
-                        || {
-                            std::io::Error::new(
-                                std::io::ErrorKind::InvalidData,
-                                "expected a JSON object or array",
-                            )
-                        },
-                        json_error,
-                    );
+                    let err =
+                        alloy_json_rpc::codec::from_slice::<Item>(this.buf).err().map_or_else(
+                            || {
+                                std::io::Error::new(
+                                    std::io::ErrorKind::InvalidData,
+                                    "expected a JSON object or array",
+                                )
+                            },
+                            json_error,
+                        );
                     return Ready(Some(Err(err)));
                 }
             }
@@ -281,20 +283,14 @@ where
     }
 }
 
-/// Returns `true` if serde_json detected `err` at the last byte of `buf`, as it does for a number
-/// cut off by the end of the buffer.
-fn error_at_end(err: &serde_json::Error, buf: &[u8]) -> bool {
-    // Lines and columns are 1-based, and columns count bytes.
-    let line_start = buf
-        .split(|&byte| byte == b'\n')
-        .take(err.line().saturating_sub(1))
-        .map(|line| line.len() + 1)
-        .sum::<usize>();
-    line_start + err.column() == buf.len()
+/// Returns `true` if the JSON decoder detected `err` at the last byte of `buf`, as it does for a
+/// number cut off by the end of the buffer.
+fn error_at_end(err: &alloy_json_rpc::codec::Error, buf: &[u8]) -> bool {
+    alloy_json_rpc::codec::error_at_end(err, buf)
 }
 
 /// Convert a JSON error without discarding its details or EOF classification.
-fn json_error(err: serde_json::Error) -> std::io::Error {
+fn json_error(err: alloy_json_rpc::codec::Error) -> std::io::Error {
     let kind = if err.is_eof() {
         std::io::ErrorKind::UnexpectedEof
     } else {
@@ -462,7 +458,7 @@ fn next_structural(hay: &[u8]) -> Option<usize> {
 }
 
 /// Log a payload that failed to deserialize, before ending the stream.
-fn log_invalid_json(err: &serde_json::Error, buf: &[u8]) {
+fn log_invalid_json(err: &alloy_json_rpc::codec::Error, buf: &[u8]) {
     error!(%err, "IPC response contained invalid JSON. Buffer contents will be logged at trace level");
     trace!(
         buffer = %String::from_utf8_lossy(buf),
@@ -473,8 +469,7 @@ fn log_invalid_json(err: &serde_json::Error, buf: &[u8]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alloy_json_rpc::{PubSubItem, ResponsePayload};
-    use serde_json::value::RawValue;
+    use alloy_json_rpc::{codec::RawValue, PubSubItem, ResponsePayload};
     use std::future::poll_fn;
 
     /// The server writes the first response before it drains the second request.
@@ -854,9 +849,10 @@ mod tests {
     }"#;
 
     fn serde_frame_end(buf: &[u8]) -> usize {
-        let mut de = serde_json::Deserializer::from_slice(buf).into_iter::<Box<RawValue>>();
-        de.next().expect("no value").expect("not well-formed");
-        de.byte_offset()
+        alloy_json_rpc::codec::decode_prefix::<Box<RawValue>>(buf)
+            .expect("no value")
+            .expect("not well-formed")
+            .1
     }
 
     #[test]
@@ -1122,7 +1118,12 @@ mod tests {
         let mut reader = ReadJsonStream::<_, PubSubItem>::new(mock);
         let err = reader.next().await.unwrap().unwrap_err();
         assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
-        assert!(err.get_ref().unwrap().downcast_ref::<serde_json::Error>().unwrap().is_data());
+        assert!(err
+            .get_ref()
+            .unwrap()
+            .downcast_ref::<alloy_json_rpc::codec::Error>()
+            .unwrap()
+            .is_data());
         assert!(reader.next().await.is_none());
     }
 
@@ -1133,7 +1134,12 @@ mod tests {
         let mut reader = ReadJsonStream::<_, PubSubItem>::new(mock);
         let err = reader.next().await.unwrap().unwrap_err();
         assert_eq!(err.kind(), std::io::ErrorKind::UnexpectedEof);
-        assert!(err.get_ref().unwrap().downcast_ref::<serde_json::Error>().unwrap().is_eof());
+        assert!(err
+            .get_ref()
+            .unwrap()
+            .downcast_ref::<alloy_json_rpc::codec::Error>()
+            .unwrap()
+            .is_eof());
         assert!(reader.next().await.is_none());
     }
 
@@ -1196,7 +1202,12 @@ mod tests {
         let mut reader = ReadJsonStream::<_, PubSubItem>::from(b"{]".as_slice());
         let err = reader.next().await.unwrap().unwrap_err();
         assert_eq!(err.kind(), std::io::ErrorKind::InvalidData);
-        assert!(err.get_ref().unwrap().downcast_ref::<serde_json::Error>().unwrap().is_syntax());
+        assert!(err
+            .get_ref()
+            .unwrap()
+            .downcast_ref::<alloy_json_rpc::codec::Error>()
+            .unwrap()
+            .is_syntax());
         assert!(reader.next().await.is_none());
     }
 

@@ -1,6 +1,5 @@
-use alloy_json_rpc::{ErrorPayload, ErrorResponseCode, Id, RpcError, RpcResult};
+use alloy_json_rpc::{codec::RawValue, ErrorPayload, ErrorResponseCode, Id, RpcError, RpcResult};
 use serde::Deserialize;
-use serde_json::value::RawValue;
 use std::{error::Error as StdError, fmt::Debug, time::Duration};
 use thiserror::Error;
 
@@ -230,9 +229,21 @@ impl ErrorResponseCode for TransportErrorKind {
 fn error_code_from_body(body: &str) -> Option<i64> {
     // HTTP transports may append human-readable diagnostics after the JSON-RPC body, so parse the
     // first complete JSON value instead of requiring the entire body to be JSON.
-    let value =
-        serde_json::Deserializer::from_str(body).into_iter::<serde_json::Value>().next()?.ok()?;
-    value.get("error").unwrap_or(&value).get("code")?.as_i64()
+    #[derive(Deserialize)]
+    struct ErrorCode {
+        code: i64,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Body {
+        Envelope { error: ErrorCode },
+        Bare(ErrorCode),
+    }
+
+    match alloy_json_rpc::codec::first_value(body)? {
+        Body::Envelope { error } | Body::Bare(error) => Some(error.code),
+    }
 }
 
 /// Extension trait to implement methods for [`RpcError<TransportErrorKind, E>`].
@@ -254,7 +265,7 @@ impl RpcErrorExt for RpcError<TransportErrorKind> {
             // the start.
             Self::SerError(_) => false,
             Self::DeserError { text, .. } => {
-                if let Ok(resp) = serde_json::from_str::<ErrorPayload>(text) {
+                if let Ok(resp) = alloy_json_rpc::codec::from_str::<ErrorPayload>(text) {
                     return resp.is_retry_err();
                 }
 
@@ -265,7 +276,7 @@ impl RpcErrorExt for RpcError<TransportErrorKind> {
                     error: ErrorPayload,
                 }
 
-                if let Ok(resp) = serde_json::from_str::<Resp>(text) {
+                if let Ok(resp) = alloy_json_rpc::codec::from_str::<Resp>(text) {
                     return resp.error.is_retry_err();
                 }
 
@@ -299,18 +310,29 @@ fn raw_backoff_hint(err: &RpcError<TransportErrorKind>) -> Option<Duration> {
 
     if let RpcError::ErrorResp(resp) = err {
         // try to extract backoff from the error data (infura-style)
-        let data = resp.try_data_as::<serde_json::Value>();
-        if let Some(Ok(data)) = data {
-            // if daily rate limit exceeded, infura returns the requested backoff in the error
-            // response
-            let backoff_seconds = &data["rate"]["backoff_seconds"];
-            // infura rate limit error
-            if let Some(seconds) = backoff_seconds.as_u64() {
-                return Some(Duration::from_secs(seconds));
-            }
-            if let Some(seconds) = backoff_seconds.as_f64() {
-                return Some(Duration::from_secs((seconds as u64).saturating_add(1)));
-            }
+        #[derive(Deserialize)]
+        struct RateLimit {
+            rate: Rate,
+        }
+
+        #[derive(Deserialize)]
+        struct Rate {
+            backoff_seconds: BackoffSeconds,
+        }
+
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum BackoffSeconds {
+            Integer(u64),
+            Float(f64),
+        }
+
+        if let Some(Ok(data)) = resp.try_data_as::<RateLimit>() {
+            let seconds = match data.rate.backoff_seconds {
+                BackoffSeconds::Integer(seconds) => seconds,
+                BackoffSeconds::Float(seconds) => (seconds as u64).saturating_add(1),
+            };
+            return Some(Duration::from_secs(seconds));
         }
 
         // try to extract backoff from the error message, e.g. "try again in 4ms"
@@ -344,14 +366,14 @@ mod tests {
     #[test]
     fn test_retry_error() {
         let err = "{\"code\":-32007,\"message\":\"100/second request limit reached - reduce calls per second or upgrade your account at quicknode.com\"}";
-        let err = serde_json::from_str::<ErrorPayload>(err).unwrap();
+        let err = alloy_json_rpc::codec::from_str::<ErrorPayload>(err).unwrap();
         assert!(TransportError::ErrorResp(err).is_retryable());
     }
 
     #[test]
     fn test_retry_error_rate_limited() {
         let err = r#"{"code":-32005,"message":"rate limited, try again in 4ms","data":null}"#;
-        let err = serde_json::from_str::<ErrorPayload>(err).unwrap();
+        let err = alloy_json_rpc::codec::from_str::<ErrorPayload>(err).unwrap();
         let err = TransportError::ErrorResp(err);
         assert!(err.is_retryable());
         assert_eq!(err.backoff_hint(), Some(std::time::Duration::from_millis(4)));
@@ -385,7 +407,7 @@ mod tests {
     #[test]
     fn test_retry_error_429() {
         let err = r#"{"code":429,"event":-33200,"message":"Too Many Requests","details":"You have surpassed your allowed throughput limit. Reduce the amount of requests per second or upgrade for more capacity."}"#;
-        let err = serde_json::from_str::<ErrorPayload>(err).unwrap();
+        let err = alloy_json_rpc::codec::from_str::<ErrorPayload>(err).unwrap();
         assert!(TransportError::ErrorResp(err).is_retryable());
     }
 

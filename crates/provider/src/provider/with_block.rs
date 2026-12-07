@@ -28,21 +28,11 @@ impl<Params: RpcSend> serde::Serialize for ParamsWithBlock<Params> {
     where
         S: serde::Serializer,
     {
-        // Serialize params to a Value first
-        let mut ser = serde_json::to_value(&self.params).map_err(serde::ser::Error::custom)?;
-
-        // serialize the block id
-        let block_id = serde_json::to_value(self.block_id).map_err(serde::ser::Error::custom)?;
-
-        if let serde_json::Value::Array(ref mut arr) = ser {
-            arr.push(block_id);
-        } else if ser.is_null() {
-            ser = serde_json::Value::Array(vec![block_id]);
-        } else {
-            ser = serde_json::Value::Array(vec![ser, block_id]);
-        }
-
-        ser.serialize(serializer)
+        let params =
+            alloy_json_rpc::codec::to_value(&self.params).map_err(serde::ser::Error::custom)?;
+        let block_id =
+            alloy_json_rpc::codec::to_value(&self.block_id).map_err(serde::ser::Error::custom)?;
+        alloy_json_rpc::codec::dom::append_param(params, block_id).serialize(serializer)
     }
 }
 

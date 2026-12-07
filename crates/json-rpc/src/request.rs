@@ -1,4 +1,4 @@
-use crate::{common::Id, RpcBorrow, RpcSend};
+use crate::{codec::RawValue, common::Id, RpcBorrow, RpcSend};
 use alloy_primitives::{keccak256, B256};
 use http::Extensions;
 use serde::{
@@ -6,7 +6,6 @@ use serde::{
     ser::SerializeMap,
     Deserialize, Serialize,
 };
-use serde_json::value::RawValue;
 use std::{borrow::Cow, marker::PhantomData, mem::MaybeUninit};
 
 /// `RequestMeta` contains the [`Id`] and method name of a request.
@@ -162,12 +161,12 @@ where
     ///
     /// If serialization of the params fails.
     pub fn box_params(self) -> PartiallySerializedRequest {
-        Request { meta: self.meta, params: serde_json::value::to_raw_value(&self.params).unwrap() }
+        Request { meta: self.meta, params: crate::codec::to_raw_value(&self.params).unwrap() }
     }
 
     /// Serialize the request, including the request parameters.
-    pub fn serialize(self) -> serde_json::Result<SerializedRequest> {
-        let request = serde_json::value::to_raw_value(&self)?;
+    pub fn serialize(self) -> crate::codec::Result<SerializedRequest> {
+        let request = crate::codec::to_raw_value(&self)?;
         Ok(SerializedRequest { meta: self.meta, request })
     }
 }
@@ -195,8 +194,8 @@ where
     /// # Returns
     /// - `Ok(T)` if the params can be deserialized as `T`
     /// - `Err(e)` if the params cannot be deserialized as `T`
-    pub fn try_params_as<T: DeserializeOwned>(&self) -> serde_json::Result<T> {
-        serde_json::from_str(self.params.as_ref().get())
+    pub fn try_params_as<T: DeserializeOwned>(&self) -> crate::codec::Result<T> {
+        crate::codec::from_str(self.params.as_ref().get())
     }
 
     /// Attempt to deserialize the params, borrowing from the params
@@ -204,8 +203,8 @@ where
     /// # Returns
     /// - `Ok(T)` if the params can be deserialized as `T`
     /// - `Err(e)` if the params cannot be deserialized as `T`
-    pub fn try_borrow_params_as<T: Deserialize<'a>>(&'a self) -> serde_json::Result<T> {
-        serde_json::from_str(self.params.as_ref().get())
+    pub fn try_borrow_params_as<T: Deserialize<'a>>(&'a self) -> crate::codec::Result<T> {
+        crate::codec::from_str(self.params.as_ref().get())
     }
 }
 
@@ -250,7 +249,7 @@ where
             Jsonrpc,
         }
 
-        // Matches keys without borrowing them, so owned input such as `serde_json::Value` and
+        // Matches keys without borrowing them, so owned input such as `crate::codec::Value` and
         // keys containing escapes deserialize too.
         impl<'de> Deserialize<'de> for Field {
             #[inline]
@@ -394,7 +393,7 @@ impl<Params> TryFrom<Request<Params>> for SerializedRequest
 where
     Params: RpcSend,
 {
-    type Error = serde_json::Error;
+    type Error = crate::codec::Error;
 
     fn try_from(value: Request<Params>) -> Result<Self, Self::Error> {
         value.serialize()
@@ -491,7 +490,7 @@ impl SerializedRequest {
             params: Option<&'a RawValue>,
         }
 
-        let req: Req<'_> = serde_json::from_str(self.request.get()).unwrap();
+        let req: Req<'_> = crate::codec::from_str(self.request.get()).unwrap();
         req.params
     }
 
@@ -519,9 +518,9 @@ mod test {
     use crate::RpcObject;
 
     fn test_inner<T: RpcObject + PartialEq>(t: T) {
-        let ser = serde_json::to_string(&t).unwrap();
-        let de: T = serde_json::from_str(&ser).unwrap();
-        let reser = serde_json::to_string(&de).unwrap();
+        let ser = crate::codec::to_string(&t).unwrap();
+        let de: T = crate::codec::from_str(&ser).unwrap();
+        let reser = crate::codec::to_string(&de).unwrap();
         assert_eq!(de, t, "deser error for {}", std::any::type_name::<T>());
         assert_eq!(ser, reser, "reser error for {}", std::any::type_name::<T>());
     }

@@ -2,7 +2,10 @@ use std::{fmt::Debug, marker::PhantomData};
 
 use crate::{utils, ProviderCall};
 use alloy_eips::{BlockId, BlockNumberOrTag};
-use alloy_json_rpc::RpcRecv;
+use alloy_json_rpc::{
+    codec::{dom, Value},
+    RpcRecv,
+};
 use alloy_network::BlockResponse;
 use alloy_network_primitives::{BlockTransactionsKind, HeaderResponse};
 use alloy_primitives::{Address, BlockHash, B256, B64};
@@ -13,7 +16,6 @@ use alloy_transport::{TransportError, TransportResult};
 use either::Either;
 use futures::{Stream, StreamExt};
 use serde::ser::SerializeTuple;
-use serde_json::Value;
 use std::time::Duration;
 
 use super::FilterPollerBuilder;
@@ -179,14 +181,14 @@ where
                 let map_fut = async move {
                     let mut block = rpc_call.await?;
 
-                    if block.is_null() {
+                    if dom::is_null(&block) {
                         return Ok(None);
                     }
 
                     patch_pending_block(&mut block);
 
-                    let block = BlockResp::deserialize(&block)
-                        .map_err(|e| TransportError::deser_err(e, block.to_string()))?;
+                    let block: BlockResp = dom::from_value(&block)
+                        .map_err(|error| TransportError::deser_err(error, block.to_string()))?;
 
                     let block = if self.kind.is_hashes() {
                         utils::convert_to_hashes(Some(block))
@@ -211,24 +213,9 @@ where
 /// Geth ref: <https://github.com/ethereum/go-ethereum/blob/ebff2f42c0fbb4ebee43b0e73e39b658305a8a9b/internal/ethapi/api.go#L470-L471>
 fn patch_pending_block(block: &mut Value) {
     tracing::trace!(pending_block = ?block.to_string());
-    // Indexing a non-object panics; leave it for deserialization to reject.
-    if !block.is_object() {
-        return;
-    }
-
-    if block.get("hash").is_none_or(|v| v.is_null()) {
-        block["hash"] = Value::String(format!("{}", B256::ZERO));
-    }
-
-    if block.get("nonce").is_none_or(|v| v.is_null()) {
-        block["nonce"] = Value::String(format!("{}", B64::ZERO));
-    }
-
-    if block.get("miner").is_none_or(|v| v.is_null())
-        && block.get("beneficiary").is_none_or(|v| v.is_null())
-    {
-        block["miner"] = Value::String(format!("{}", Address::ZERO));
-    }
+    dom::fill_missing_field(block, "hash", None, B256::ZERO.to_string());
+    dom::fill_missing_field(block, "nonce", None, B64::ZERO.to_string());
+    dom::fill_missing_field(block, "miner", Some("beneficiary"), Address::ZERO.to_string());
 }
 
 impl<BlockResp> core::fmt::Debug for EthGetBlock<BlockResp>
@@ -505,6 +492,7 @@ mod tests {
     use crate::{Provider, ProviderBuilder};
     use alloy_primitives::U256;
     use alloy_rpc_types_eth::Block;
+    use serde_json::Value;
 
     #[tokio::test]
     async fn pending_block_preserves_non_null_miner() {

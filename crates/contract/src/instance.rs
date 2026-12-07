@@ -171,7 +171,7 @@ mod tests {
         let provider = ProviderBuilder::new().connect_anvil_with_wallet();
 
         let abi_str = r#"[{"inputs":[],"name":"counter","outputs":[{"internalType":"uint256","name":"","type":"uint256"}],"stateMutability":"view","type":"function"},{"inputs":[],"name":"increment","outputs":[],"stateMutability":"nonpayable","type":"function"}]"#;
-        let abi = serde_json::from_str::<JsonAbi>(abi_str).unwrap();
+        let abi = alloy_transport::codec::from_str::<JsonAbi>(abi_str).unwrap();
         let bytecode = hex::decode("6080806040523460135760b2908160188239f35b5f80fdfe60808060405260043610156011575f80fd5b5f3560e01c90816361bc221a146065575063d09de08a14602f575f80fd5b346061575f3660031901126061575f5460018101809111604d575f55005b634e487b7160e01b5f52601160045260245ffd5b5f80fd5b346061575f3660031901126061576020905f548152f3fea2646970667358221220d802267a5f574e54a87a63d0ff8d733fdb275e6e6c502831d9e14f957bbcd7a264736f6c634300081a0033").unwrap();
         let deploy_tx = TransactionRequest::default().with_deploy_code(bytecode);
         let address = provider

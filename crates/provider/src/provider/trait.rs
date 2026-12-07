@@ -17,7 +17,7 @@ use crate::{
 };
 use alloy_consensus::BlockHeader;
 use alloy_eips::{eip2718::Encodable2718, eip7928::BlockAccessList};
-use alloy_json_rpc::{RpcError, RpcRecv, RpcSend};
+use alloy_json_rpc::{codec::RawValue, RpcError, RpcRecv, RpcSend};
 use alloy_network::{Ethereum, Network};
 use alloy_network_primitives::{BlockResponse, ReceiptResponse};
 use alloy_primitives::{
@@ -35,7 +35,6 @@ use alloy_rpc_types_eth::{
     StorageValuesRequest, StorageValuesResponse, SyncStatus,
 };
 use alloy_transport::TransportResult;
-use serde_json::value::RawValue;
 use std::borrow::Cow;
 
 /// A task that polls the provider with `eth_getFilterChanges`, returning a list of `R`.
@@ -1860,15 +1859,15 @@ pub trait Provider<N: Network = Ethereum>: Send + Sync {
     /// use alloy_rpc_types_eth::BlockNumberOrTag;
     ///
     /// // No parameters: `()`
-    /// let params = serde_json::value::to_raw_value(&())?;
+    /// let params = alloy_json_rpc::codec::to_raw_value(&())?;
     /// let block_number = provider.raw_request_dyn("eth_blockNumber".into(), &params).await?;
     ///
     /// // One parameter: `(param,)` or `[param]`
-    /// let params = serde_json::value::to_raw_value(&(BlockNumberOrTag::Latest,))?;
+    /// let params = alloy_json_rpc::codec::to_raw_value(&(BlockNumberOrTag::Latest,))?;
     /// let block = provider.raw_request_dyn("eth_getBlockByNumber".into(), &params).await?;
     ///
     /// // Two or more parameters: `(param1, param2, ...)` or `[param1, param2, ...]`
-    /// let params = serde_json::value::to_raw_value(&(BlockNumberOrTag::Latest, true))?;
+    /// let params = alloy_json_rpc::codec::to_raw_value(&(BlockNumberOrTag::Latest, true))?;
     /// let full_block = provider.raw_request_dyn("eth_getBlockByNumber".into(), &params).await?;
     /// # Ok(())
     /// # }

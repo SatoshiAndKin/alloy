@@ -70,7 +70,7 @@ impl HttpCcipReadGateway {
         let request = if template.contains("{data}") {
             self.client.get(url)
         } else {
-            let body = serde_json::to_vec(&GatewayRequestBody { sender, data })
+            let body = alloy_json_rpc::codec::to_vec(&GatewayRequestBody { sender, data })
                 .expect("serializing two strings cannot fail");
             self.client.post(url).header(CONTENT_TYPE, "application/json").body(body)
         };
@@ -257,7 +257,7 @@ fn classify_response(status: u16, content_type: &str, body: &[u8]) -> Attempt {
             "gateway response was not application/json",
         ));
     }
-    match serde_json::from_slice::<GatewayResponse>(body) {
+    match alloy_json_rpc::codec::from_slice::<GatewayResponse>(body) {
         Ok(response) => Attempt::Data(response.data),
         Err(err) => {
             let mut message = format!("invalid gateway response: {err}");

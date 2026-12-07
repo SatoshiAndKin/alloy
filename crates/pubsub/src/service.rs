@@ -5,13 +5,14 @@ use crate::{
     managers::{InFlight, RequestManager, SubscriptionManager},
     PubSubConnect, PubSubFrontend, RawSubscription,
 };
-use alloy_json_rpc::{Id, PubSubItem, Request, Response, ResponsePayload, RpcError, SubId};
+use alloy_json_rpc::{
+    codec::RawValue, Id, PubSubItem, Request, Response, ResponsePayload, RpcError, SubId,
+};
 use alloy_primitives::B256;
 use alloy_transport::{
     utils::{to_json_raw_value, Spawnable},
     SharedTransportError, TransportError, TransportErrorKind, TransportResult,
 };
-use serde_json::value::RawValue;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
@@ -604,7 +605,8 @@ mod tests {
 
         service
             .handle_item(
-                serde_json::from_str(r#"{"jsonrpc":"2.0","id":2,"result":"0x1"}"#).unwrap(),
+                alloy_json_rpc::codec::from_str(r#"{"jsonrpc":"2.0","id":2,"result":"0x1"}"#)
+                    .unwrap(),
             )
             .unwrap();
         let response = live.await.unwrap();
@@ -921,7 +923,7 @@ mod tests {
             service.service_request(in_flight).unwrap();
             interface.from_frontend.try_recv().unwrap();
             let resp = format!(r#"{{"jsonrpc":"2.0","id":{id},"result":"{server_id}"}}"#);
-            service.handle_item(serde_json::from_str(&resp).unwrap()).unwrap();
+            service.handle_item(alloy_json_rpc::codec::from_str(&resp).unwrap()).unwrap();
             response.await.unwrap().unwrap();
         }
         let local_id = *service.subs.iter().next().unwrap().0;
@@ -931,13 +933,13 @@ mod tests {
         service.reconnect().await.unwrap();
         replacement_interface.from_frontend.try_recv().unwrap();
         let resp = format!(r#"{{"jsonrpc":"2.0","id":"resubscribe-{local_id}","result":"0x3"}}"#);
-        service.handle_item(serde_json::from_str(&resp).unwrap()).unwrap();
+        service.handle_item(alloy_json_rpc::codec::from_str(&resp).unwrap()).unwrap();
 
         // The first release leaves the subscription open for the other holder.
         service.service_unsubscribe(local_id).unwrap();
         assert!(replacement_interface.from_frontend.try_recv().is_err());
         let notification = r#"{"jsonrpc":"2.0","method":"eth_subscription","params":{"subscription":"0x3","result":"0x5"}}"#;
-        service.handle_item(serde_json::from_str(notification).unwrap()).unwrap();
+        service.handle_item(alloy_json_rpc::codec::from_str(notification).unwrap()).unwrap();
         assert_eq!(sub.recv().await.unwrap().get(), r#""0x5""#);
 
         // The last release unsubscribes on the server and closes the channel.
@@ -969,7 +971,7 @@ mod tests {
             service.service_request(in_flight).unwrap();
             interface.from_frontend.try_recv().unwrap();
             let resp = format!(r#"{{"jsonrpc":"2.0","id":{id},"result":"{server_id}"}}"#);
-            service.handle_item(serde_json::from_str(&resp).unwrap()).unwrap();
+            service.handle_item(alloy_json_rpc::codec::from_str(&resp).unwrap()).unwrap();
             response.await.unwrap().unwrap();
             let local_id = *service.subs.iter().next().unwrap().0;
 

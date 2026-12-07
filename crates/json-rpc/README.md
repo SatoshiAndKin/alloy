@@ -32,6 +32,26 @@ them. The client-oriented [`RpcRecv`] trait requires owned response types.
 Most applications should use [`alloy-rpc-client`] or [`alloy-provider`]
 instead of constructing these protocol types directly.
 
+## Optional JSON backend
+
+Enable the `sonic-rs` Cargo feature on `alloy`, `alloy-provider`,
+`alloy-rpc-client`, `alloy-pubsub`, or `alloy-json-rpc` to use Sonic for
+RPC request encoding, response decoding, and raw JSON forwarding on x86-64
+and AArch64. The default backend is `serde_json`. The
+`alloy_json_rpc::codec` module exposes the selected backend's raw value, error,
+and generic value types. Use those types with the codec functions to support
+both builds. Sonic uses its lazy JSON parser to capture raw values.
+
+Enable `sonic-rs-avx512` to opt into Sonic's AVX-512 implementation through the
+same crates. It enables `sonic-rs`. Sonic selects its AVX-512 code when the build
+target enables AVX-512. For a binary you will run only on its build host, use
+`-C target-cpu=native` on a compatible x86-64 CPU. AArch64 keeps its native Sonic
+path.
+
+Reqwest sends and receives bytes through the selected codec. Alloy does not
+enable Reqwest's `json` feature. Other packages can enable that Cargo feature
+when they share the same Reqwest version.
+
 [`alloy-provider`]: https://docs.rs/alloy-provider/
 [`alloy-rpc-client`]: https://docs.rs/alloy-rpc-client/
 [`BorrowedResponse`]: https://docs.rs/alloy-json-rpc/latest/alloy_json_rpc/type.BorrowedResponse.html

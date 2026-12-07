@@ -6,7 +6,6 @@ use alloy_json_rpc::{Id, Request, ResponsePayload};
 use alloy_pubsub::PubSubConnect;
 use alloy_transport_ipc::IpcConnect;
 use interprocess::local_socket::{tokio::prelude::*, GenericFilePath, ListenerOptions, ToFsName};
-use serde_json::value::RawValue;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -30,7 +29,8 @@ async fn read_n_json_values(reader: &mut (impl AsyncReadExt + Unpin), n: usize) 
         let read = reader.read(&mut buf).await.unwrap();
         assert_ne!(read, 0, "ipc test server got EOF before {n} request(s)");
         incoming.extend_from_slice(&buf[..read]);
-        let mut de = serde_json::Deserializer::from_slice(&incoming).into_iter::<Box<RawValue>>();
+        let mut de = serde_json::Deserializer::from_slice(&incoming)
+            .into_iter::<Box<serde_json::value::RawValue>>();
         let mut seen = 0usize;
         while de.next().is_some_and(|item| item.is_ok()) {
             seen += 1;

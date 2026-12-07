@@ -1,6 +1,7 @@
 use super::{WsBackend, DEFAULT_KEEPALIVE};
 use alloy_pubsub::PubSubConnect;
 use alloy_transport::{
+    codec::RawValue,
     utils::{redact_url, Spawnable},
     TransportErrorKind, TransportResult,
 };
@@ -8,7 +9,6 @@ use futures::{
     sink::SinkExt,
     stream::{Fuse, StreamExt},
 };
-use serde_json::value::RawValue;
 use std::time::Duration;
 use ws_stream_wasm::{WsErr, WsMessage, WsMeta, WsStream};
 

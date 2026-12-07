@@ -147,15 +147,15 @@ impl MockChain {
         let mut state = self.state.write().unwrap();
         let payload = match req.method() {
             "eth_blockNumber" => {
-                let raw = serde_json::to_string(&U64::from(state.head)).unwrap();
+                let raw = alloy_json_rpc::codec::to_string(&U64::from(state.head)).unwrap();
                 alloy_json_rpc::ResponsePayload::Success(
-                    serde_json::value::RawValue::from_string(raw).unwrap(),
+                    alloy_json_rpc::codec::RawValue::from_string(raw).unwrap(),
                 )
             }
             "eth_getBlockByNumber" => {
                 let params = req.params().expect("eth_getBlockByNumber requires params");
                 let (tag, full): (BlockNumberOrTag, bool) =
-                    serde_json::from_str(params.get()).unwrap();
+                    alloy_json_rpc::codec::from_str(params.get()).unwrap();
                 state.block_request_full.push(full);
                 let number = match tag {
                     BlockNumberOrTag::Number(n) => n,
@@ -163,14 +163,14 @@ impl MockChain {
                     _ => unimplemented!("unsupported block tag in MockChain: {tag:?}"),
                 };
                 let block = state.blocks.get(&number).cloned();
-                let raw = serde_json::to_string(&block).unwrap();
+                let raw = alloy_json_rpc::codec::to_string(&block).unwrap();
                 alloy_json_rpc::ResponsePayload::Success(
-                    serde_json::value::RawValue::from_string(raw).unwrap(),
+                    alloy_json_rpc::codec::RawValue::from_string(raw).unwrap(),
                 )
             }
             "eth_getLogs" => {
                 let params = req.params().expect("eth_getLogs requires params");
-                let (filter,): (Filter,) = serde_json::from_str(params.get()).unwrap();
+                let (filter,): (Filter,) = alloy_json_rpc::codec::from_str(params.get()).unwrap();
                 let block_hash = filter.get_block_hash();
                 state.log_request_block_hash.push(block_hash.is_some());
                 if state.fail_logs > 0 {
@@ -201,9 +201,9 @@ impl MockChain {
                         if let Some(blocks) = state.reorg_after_log_success.take() {
                             Self::apply_reorg(&mut state, &blocks);
                         }
-                        let raw = serde_json::to_string(&logs).unwrap();
+                        let raw = alloy_json_rpc::codec::to_string(&logs).unwrap();
                         alloy_json_rpc::ResponsePayload::Success(
-                            serde_json::value::RawValue::from_string(raw).unwrap(),
+                            alloy_json_rpc::codec::RawValue::from_string(raw).unwrap(),
                         )
                     } else {
                         alloy_json_rpc::ResponsePayload::internal_error_message(

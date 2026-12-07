@@ -1,10 +1,9 @@
-use crate::{common::Id, RpcSend};
+use crate::{codec::RawValue, common::Id, RpcSend};
 use serde::{
     de::{DeserializeOwned, MapAccess, Visitor},
     ser::SerializeMap,
     Deserialize, Deserializer, Serialize,
 };
-use serde_json::value::RawValue;
 use std::{
     borrow::{Borrow, Cow},
     fmt,
@@ -135,7 +134,7 @@ where
     ErrData: RpcSend,
 {
     /// Serialize the payload of this response.
-    pub fn serialize_payload(&self) -> serde_json::Result<Response> {
+    pub fn serialize_payload(&self) -> crate::codec::Result<Response> {
         self.payload.serialize_payload().map(|payload| Response { id: self.id.clone(), payload })
     }
 }
@@ -148,7 +147,7 @@ where
     /// if necessary.
     ///
     /// See [`ResponsePayload::try_success_as`].
-    pub fn try_success_as<T: Deserialize<'a>>(&'a self) -> Option<serde_json::Result<T>> {
+    pub fn try_success_as<T: Deserialize<'a>>(&'a self) -> Option<crate::codec::Result<T>> {
         self.payload.try_success_as()
     }
 
@@ -175,7 +174,7 @@ where
     /// necessary.
     ///
     /// See [`ResponsePayload::try_error_as`].
-    pub fn try_error_as<T: Deserialize<'a>>(&'a self) -> Option<serde_json::Result<T>> {
+    pub fn try_error_as<T: Deserialize<'a>>(&'a self) -> Option<crate::codec::Result<T>> {
         self.payload.try_error_as()
     }
 
@@ -342,7 +341,7 @@ mod test {
             "result": "california",
             "id": 1
         }"#;
-        let response: super::Response = serde_json::from_str(response).unwrap();
+        let response: super::Response = crate::codec::from_str(response).unwrap();
         assert_eq!(response.id, super::Id::Number(1));
         assert!(matches!(response.payload, super::ResponsePayload::Success(_)));
     }
@@ -357,7 +356,7 @@ mod test {
             },
             "id": null
         }"#;
-        let response: super::Response = serde_json::from_str(response).unwrap();
+        let response: super::Response = crate::codec::from_str(response).unwrap();
         assert_eq!(response.id, super::Id::None);
         assert!(matches!(response.payload, super::ResponsePayload::Failure(_)));
     }
@@ -375,7 +374,7 @@ mod test {
             "abc": 5,
             "value": "hello"
         }"#;
-        let response: super::Response = serde_json::from_str(response).unwrap();
+        let response: super::Response = crate::codec::from_str(response).unwrap();
         assert_eq!(response.id, super::Id::None);
         assert!(matches!(response.payload, super::ResponsePayload::Failure(_)));
     }
@@ -392,7 +391,7 @@ mod test {
                 ]
             }
         }"#;
-        let response: super::Response = serde_json::from_str(response).unwrap();
+        let response: super::Response = crate::codec::from_str(response).unwrap();
         assert_eq!(response.id, super::Id::None);
         assert!(matches!(response.payload, super::ResponsePayload::Success(_)));
     }

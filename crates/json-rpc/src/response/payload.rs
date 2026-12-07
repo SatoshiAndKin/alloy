@@ -1,6 +1,5 @@
-use crate::{ErrorPayload, RpcSend};
+use crate::{codec::RawValue, ErrorPayload, RpcSend};
 use serde::{de::DeserializeOwned, Deserialize};
-use serde_json::value::{to_raw_value, RawValue};
 use std::borrow::{Borrow, Cow};
 
 /// A JSON-RPC 2.0 response payload.
@@ -146,9 +145,11 @@ where
     ErrData: RpcSend,
 {
     /// Convert the inner types into a [`RawValue`] by serializing them.
-    pub fn serialize_payload(&self) -> serde_json::Result<ResponsePayload> {
+    pub fn serialize_payload(&self) -> crate::codec::Result<ResponsePayload> {
         match self {
-            Self::Success(payload) => Ok(ResponsePayload::Success(to_raw_value(payload)?)),
+            Self::Success(payload) => {
+                Ok(ResponsePayload::Success(crate::codec::to_raw_value(payload)?))
+            }
             Self::Failure(error) => Ok(ResponsePayload::Failure(error.serialize_payload()?)),
         }
     }
@@ -164,10 +165,10 @@ where
     /// # Returns
     /// - `None` if the payload is an error
     /// - `Some(Ok(T))` if the payload is a success and can be deserialized
-    /// - `Some(Err(serde_json::Error))` if the payload is a success and can't be deserialized as
+    /// - `Some(Err(crate::codec::Error))` if the payload is a success and can't be deserialized as
     ///   `T`
-    pub fn try_success_as<T: Deserialize<'a>>(&'a self) -> Option<serde_json::Result<T>> {
-        self.as_success().map(|payload| serde_json::from_str(payload.as_ref().get()))
+    pub fn try_success_as<T: Deserialize<'a>>(&'a self) -> Option<crate::codec::Result<T>> {
+        self.as_success().map(|payload| crate::codec::from_str(payload.as_ref().get()))
     }
 
     /// Deserialize a Success payload, if possible, transforming this type.
@@ -181,7 +182,7 @@ where
         self,
     ) -> Result<ResponsePayload<T, ErrData>, Self> {
         match self {
-            Self::Success(ref payload) => serde_json::from_str(payload.as_ref().get())
+            Self::Success(ref payload) => crate::codec::from_str(payload.as_ref().get())
                 .map_or_else(|_| Err(self), |payload| Ok(ResponsePayload::Success(payload))),
             Self::Failure(e) => Ok(ResponsePayload::Failure(e)),
         }
@@ -198,8 +199,9 @@ where
     /// # Returns
     /// - `None` if the payload is a success
     /// - `Some(Ok(T))` if the payload is an error and can be deserialized
-    /// - `Some(Err(serde_json::Error))` if the payload is an error and can't be deserialized as `T`
-    pub fn try_error_as<T: Deserialize<'a>>(&'a self) -> Option<serde_json::Result<T>> {
+    /// - `Some(Err(crate::codec::Error))` if the payload is an error and can't be deserialized as
+    ///   `T`
+    pub fn try_error_as<T: Deserialize<'a>>(&'a self) -> Option<crate::codec::Result<T>> {
         self.as_error().and_then(|error| error.try_data_as::<T>())
     }
 

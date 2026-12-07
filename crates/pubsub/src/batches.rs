@@ -1,7 +1,6 @@
-use alloy_json_rpc::{Id, RequestPacket, Response, SerializedRequest};
+use alloy_json_rpc::{codec::RawValue, Id, RequestPacket, Response, SerializedRequest};
 use alloy_primitives::map::{HashMap, HashSet};
 use alloy_transport::{TransportErrorKind, TransportResult};
-use serde_json::value::RawValue;
 use tokio::sync::oneshot;
 
 const MAX_BATCH_ITEMS: usize = 64;

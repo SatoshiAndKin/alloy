@@ -29,7 +29,6 @@ alloy-transport.workspace = true
 
 futures.workspace = true
 pin-project.workspace = true
-serde_json.workspace = true
 serde.workspace = true
 tokio = { workspace = true, features = ["sync"] }
 tokio-stream = { workspace = true, features = ["sync"] }
@@ -64,6 +63,8 @@ http.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "net", "io-util"] }
 
 [features]
+sonic-rs = ["alloy-json-rpc/sonic-rs", "alloy-pubsub?/sonic-rs"]
+sonic-rs-avx512 = ["sonic-rs", "alloy-json-rpc/sonic-rs-avx512"]
 default = ["reqwest"]
 reqwest = ["dep:url", "dep:reqwest", "alloy-transport-http/reqwest"]
 hyper = ["dep:url", "alloy-transport-http/hyper"]

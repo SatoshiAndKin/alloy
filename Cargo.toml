@@ -140,6 +140,7 @@ serde = { version = "1.0.226", default-features = false, features = [
     "alloc",
 ] }
 serde_json = { version = "1.0.157", default-features = false, features = ["alloc"] }
+sonic-rs = "0.5.12"
 serde_with = { version = "3", default-features = false, features = ["macros"] }
 
 # bincode
@@ -180,3 +181,16 @@ tower-http = "0.6.1"
 blst.opt-level = 3
 c-kzg.opt-level = 3
 secp256k1-sys.opt-level = 3
+
+[patch.crates-io]
+# Keep Alloy Core types and macros on one revision.
+alloy-core = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
+alloy-dyn-abi = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
+alloy-json-abi = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
+alloy-primitives = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
+alloy-sol-macro = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
+alloy-sol-macro-expander = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
+alloy-sol-macro-input = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
+alloy-sol-type-parser = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
+alloy-sol-types = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
+syn-solidity = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }

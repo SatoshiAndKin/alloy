@@ -70,6 +70,20 @@ alloy-trie = { workspace = true, optional = true }
 # ----------------------------------------- Configuration ---------------------------------------- #
 
 [features]
+sonic-rs = [
+    "alloy-core/sonic-rs",
+    "alloy-json-rpc?/sonic-rs",
+    "alloy-provider?/sonic-rs",
+    "alloy-pubsub?/sonic-rs",
+    "alloy-rpc-client?/sonic-rs",
+]
+sonic-rs-avx512 = [
+    "sonic-rs",
+    "alloy-json-rpc?/sonic-rs-avx512",
+    "alloy-provider?/sonic-rs-avx512",
+    "alloy-pubsub?/sonic-rs-avx512",
+    "alloy-rpc-client?/sonic-rs-avx512",
+]
 default = [
     "std",
     "reqwest",

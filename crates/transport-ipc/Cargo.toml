@@ -28,7 +28,6 @@ alloy-pubsub.workspace = true
 
 futures.workspace = true
 pin-project.workspace = true
-serde_json.workspace = true
 tokio.workspace = true
 tokio-util = { workspace = true, features = ["io"] }
 tracing.workspace = true
@@ -40,6 +39,7 @@ memchr = "2.7"
 tempfile = { workspace = true, optional = true }
 
 [dev-dependencies]
+serde_json = { workspace = true, features = ["raw_value"] }
 tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "io-util", "time"] }
 tokio-test.workspace = true

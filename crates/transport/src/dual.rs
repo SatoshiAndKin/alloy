@@ -95,9 +95,8 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use alloy_json_rpc::{Id, Request, Response, ResponsePayload};
+    use alloy_json_rpc::{codec::RawValue, Id, Request, Response, ResponsePayload};
     use alloy_primitives::B256;
-    use serde_json::value::RawValue;
     use std::task::{Context, Poll};
 
     /// Helper function that transforms a closure to a alloy transport service
@@ -134,7 +133,8 @@ mod tests {
         ResponsePacket::Single(Response {
             id: Id::Number(0),
             payload: ResponsePayload::Success(
-                RawValue::from_string(serde_json::to_string(&B256::ZERO).unwrap()).unwrap(),
+                RawValue::from_string(alloy_json_rpc::codec::to_string(&B256::ZERO).unwrap())
+                    .unwrap(),
             ),
         })
     }

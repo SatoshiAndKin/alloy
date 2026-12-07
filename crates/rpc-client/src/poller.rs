@@ -1,9 +1,8 @@
 use crate::WeakClient;
-use alloy_json_rpc::{RpcRecv, RpcSend};
+use alloy_json_rpc::{codec::RawValue, RpcRecv, RpcSend};
 use alloy_transport::utils::Spawnable;
 use futures::{ready, stream::FusedStream, Future, FutureExt, Stream, StreamExt};
 use serde::Serialize;
-use serde_json::value::RawValue;
 use std::{
     borrow::Cow,
     collections::HashSet,
@@ -311,7 +310,7 @@ impl<Resp> PollerStream<Resp> {
         let span = debug_span!("poller", method = %builder.method);
 
         // Serialize params once
-        let params = serde_json::value::to_raw_value(&builder.params).unwrap_or_else(|err| {
+        let params = alloy_json_rpc::codec::to_raw_value(&builder.params).unwrap_or_else(|err| {
             error!(%err, "failed to serialize params during initialization");
             // Fall back to empty params; subsequent polls may fail at the server according to
             // the configured poll interval.

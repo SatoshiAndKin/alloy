@@ -13,7 +13,7 @@ use crate::{
     ProviderCall, RootProvider, RpcWithBlock, SendableTx,
 };
 use alloy_eips::eip7928::BlockAccessList;
-use alloy_json_rpc::RpcRecv;
+use alloy_json_rpc::{codec::RawValue, RpcRecv};
 use alloy_network::{Ethereum, Network};
 use alloy_primitives::{
     Address, BlockHash, BlockNumber, Bytes, StorageKey, StorageValue, TxHash, B256, U128, U256, U64,
@@ -29,7 +29,6 @@ use alloy_rpc_types_eth::{
     StorageValuesRequest, StorageValuesResponse, SyncStatus,
 };
 use alloy_transport::TransportResult;
-use serde_json::value::RawValue;
 use std::{borrow::Cow, sync::Arc};
 
 /// A wrapper struct around a type erased [`Provider`].
