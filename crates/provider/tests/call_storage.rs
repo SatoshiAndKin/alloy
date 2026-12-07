@@ -86,7 +86,7 @@ impl Gate {
             .with_block_overrides(block_overrides());
         Arc::new(Self {
             method,
-            expected_params: serde_json::to_string(&params).unwrap(),
+            expected_params: alloy_json_rpc::codec::to_string(&params).unwrap(),
             ready: AtomicBool::new(false),
             calls: AtomicUsize::new(0),
             active: AtomicUsize::new(0),
@@ -114,7 +114,7 @@ impl GatedCaller {
         method: &'static str,
     ) -> TransportResult<ProviderCall<EthCallParams<Ethereum>, Bytes>> {
         assert_eq!(method, self.0.method);
-        assert_eq!(serde_json::to_string(&params).unwrap(), self.0.expected_params);
+        assert_eq!(alloy_json_rpc::codec::to_string(&params).unwrap(), self.0.expected_params);
         self.0.calls.fetch_add(1, Ordering::SeqCst);
         self.0.active.fetch_add(1, Ordering::SeqCst);
         let active = ActiveReply(self.0.clone());
@@ -357,7 +357,7 @@ impl AlternateCaller {
             ReplySource::Ready => ProviderCall::ready(Ok(expected)),
             ReplySource::Waiter => {
                 let (sender, receiver) = oneshot::channel();
-                sender.send(Ok(serde_json::value::to_raw_value(&expected).unwrap())).unwrap();
+                sender.send(Ok(alloy_json_rpc::codec::to_raw_value(&expected).unwrap())).unwrap();
                 receiver.into()
             }
             ReplySource::Rpc(client) => client.request(method, params).into(),

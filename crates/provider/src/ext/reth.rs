@@ -26,13 +26,13 @@ pub trait RethProviderExt<N: Network>: Send + Sync {
         &self,
         block_id: BlockId,
         count: Option<U64>,
-    ) -> TransportResult<Option<serde_json::Value>>;
+    ) -> TransportResult<Option<alloy_json_rpc::codec::Value>>;
 
     /// Subscribe to json `ChainNotifications`
     #[cfg(feature = "pubsub")]
     async fn reth_subscribe_chain_notifications(
         &self,
-    ) -> GetSubscription<alloy_rpc_client::NoParams, serde_json::Value>;
+    ) -> GetSubscription<alloy_rpc_client::NoParams, alloy_json_rpc::codec::Value>;
 
     /// Subscribe to persisted block notifications.
     ///
@@ -40,7 +40,7 @@ pub trait RethProviderExt<N: Network>: Send + Sync {
     #[cfg(feature = "pubsub")]
     async fn reth_subscribe_persisted_block(
         &self,
-    ) -> GetSubscription<alloy_rpc_client::NoParams, serde_json::Value>;
+    ) -> GetSubscription<alloy_rpc_client::NoParams, alloy_json_rpc::codec::Value>;
 }
 
 #[cfg_attr(target_family = "wasm", async_trait::async_trait(?Send))]
@@ -61,21 +61,21 @@ where
         &self,
         block_id: BlockId,
         count: Option<U64>,
-    ) -> TransportResult<Option<serde_json::Value>> {
+    ) -> TransportResult<Option<alloy_json_rpc::codec::Value>> {
         self.client().request("reth_getBlockExecutionOutcome", (block_id, count)).await
     }
 
     #[cfg(feature = "pubsub")]
     async fn reth_subscribe_chain_notifications(
         &self,
-    ) -> GetSubscription<alloy_rpc_client::NoParams, serde_json::Value> {
+    ) -> GetSubscription<alloy_rpc_client::NoParams, alloy_json_rpc::codec::Value> {
         self.subscribe_to("reth_subscribeChainNotifications")
     }
 
     #[cfg(feature = "pubsub")]
     async fn reth_subscribe_persisted_block(
         &self,
-    ) -> GetSubscription<alloy_rpc_client::NoParams, serde_json::Value> {
+    ) -> GetSubscription<alloy_rpc_client::NoParams, alloy_json_rpc::codec::Value> {
         self.subscribe_to("reth_subscribePersistedBlock")
     }
 }

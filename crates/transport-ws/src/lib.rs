@@ -59,7 +59,7 @@ impl<T> WsBackend<T> {
     pub fn handle_text(&mut self, text: &str) -> Result<(), ()> {
         trace!(%text, "received message from websocket");
 
-        match serde_json::from_str(text) {
+        match alloy_transport::codec::from_str(text) {
             Ok(item) => {
                 trace!(?item, "deserialized message");
                 if let Err(err) = self.interface.send_to_frontend(item) {

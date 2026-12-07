@@ -129,7 +129,7 @@ where
 
         let ser = req.serialize().map_err(TransportError::ser_err)?;
         // convert the Box<RawValue> into a hyper request<B>
-        let body = ser.get().as_bytes().to_owned().into();
+        let body = String::from(Box::<str>::from(ser)).into_bytes().into();
 
         let req = builder.body(body).map_err(TransportErrorKind::custom)?;
 

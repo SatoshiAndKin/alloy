@@ -68,7 +68,15 @@ If you depend on `alloy-provider` directly instead of the `alloy` meta-crate, en
 ## Optional JSON backend
 
 Add `sonic-rs` to your Alloy dependency's Cargo features to use Sonic on x86-64
-and AArch64. See the [JSON-RPC backend details](crates/json-rpc/README.md#optional-json-backend).
+and AArch64. The feature also selects Sonic for Alloy Core's ABI parser and the
+JSON input to `sol!`.
+
+If you depend on this fork from another workspace, copy the
+`[patch.crates-io]` entries from the [workspace manifest](Cargo.toml) into your
+workspace root. Cargo applies patches from the root, so this keeps all Alloy
+Core crates on the same revision.
+
+See the [JSON-RPC backend details](crates/json-rpc/README.md#optional-json-backend).
 
 ## Examples
 

@@ -75,8 +75,8 @@ impl Asserter {
     /// Panics if serialization fails.
     #[track_caller]
     pub fn push_success<R: Serialize>(&self, response: &R) {
-        let s = serde_json::to_string(response).unwrap();
-        self.push(MockResponse::Success(serde_json::value::RawValue::from_string(s).unwrap()));
+        let s = alloy_json_rpc::codec::to_string(response).unwrap();
+        self.push(MockResponse::Success(alloy_json_rpc::codec::RawValue::from_string(s).unwrap()));
     }
 
     /// Push an error payload into the queue.

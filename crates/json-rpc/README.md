@@ -36,11 +36,15 @@ instead of constructing these protocol types directly.
 
 Enable the `sonic-rs` Cargo feature on `alloy`, `alloy-provider`,
 `alloy-rpc-client`, `alloy-pubsub`, or `alloy-json-rpc` to use Sonic for
-typed RPC request encoding and result and subscription decoding on x86-64 and
-AArch64. The default backend is `serde_json`. Alloy keeps its public
-`serde_json::RawValue` and error types. Transport framing, raw response
-envelopes, and payloads that need `serde_json`-specific Serde support use
-`serde_json`.
+RPC request encoding, response decoding, and raw JSON forwarding on x86-64
+and AArch64. The default backend is `serde_json`. The
+`alloy_json_rpc::codec` module exposes the selected backend's raw value, error,
+and generic value types. Use those types with the codec functions to support
+both builds. Sonic uses its lazy JSON parser to capture raw values.
+
+Reqwest sends and receives bytes through the selected codec. Alloy does not
+enable Reqwest's `json` feature. Other packages can enable that Cargo feature
+when they share the same Reqwest version.
 
 [`alloy-provider`]: https://docs.rs/alloy-provider/
 [`alloy-rpc-client`]: https://docs.rs/alloy-rpc-client/

@@ -1,5 +1,4 @@
-use crate::{Response, ResponsePayload, RpcError, RpcRecv};
-use serde_json::value::RawValue;
+use crate::{codec::RawValue, Response, ResponsePayload, RpcError, RpcRecv};
 use std::{any::TypeId, borrow::Borrow, fmt::Debug};
 
 /// The result of a JSON-RPC request.
@@ -11,9 +10,9 @@ use std::{any::TypeId, borrow::Borrow, fmt::Debug};
 /// The common cases are:
 /// - `Ok(T)` - The server returned a successful response.
 /// - `Err(RpcError::ErrorResp(ErrorPayload<ErrResp>))` - The server returned an error response.
-/// - `Err(RpcError::SerError(serde_json::Error))` - A serialization error occurred.
-/// - `Err(RpcError::DeserError { err: serde_json::Error, text: String })` - A deserialization error
-///   occurred.
+/// - `Err(RpcError::SerError(crate::codec::Error))` - A serialization error occurred.
+/// - `Err(RpcError::DeserError { err: crate::codec::Error, text: String })` - A deserialization
+///   error occurred.
 /// - `Err(RpcError::Transport(E))` - Some client-side or communication error occurred.
 pub type RpcResult<T, E, ErrResp = Box<RawValue>> = Result<T, RpcError<E, ErrResp>>;
 
@@ -114,14 +113,14 @@ fn trace_deserialized(response: &dyn Debug) {
 }
 
 #[inline(never)]
-fn trace_deserialize_failed(err: &serde_json::Error) {
+fn trace_deserialize_failed(err: &crate::codec::Error) {
     trace!(?err, "failed to deserialize");
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::value::to_raw_value;
+    use crate::codec::to_raw_value;
 
     #[test]
     fn raw_value_success_returns_payload_without_reencoding() {

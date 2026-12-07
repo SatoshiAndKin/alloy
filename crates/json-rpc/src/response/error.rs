@@ -1,10 +1,10 @@
+use crate::codec::{RawValue, Value};
 use alloy_primitives::Bytes;
 use alloy_sol_types::{SolError, SolInterface};
 use serde::{
     de::{DeserializeOwned, MapAccess, Visitor},
     Deserialize, Deserializer, Serialize,
 };
-use serde_json::{value::RawValue, Value};
 use std::{
     borrow::{Borrow, Cow},
     fmt,
@@ -167,7 +167,7 @@ where
     E: RpcSend,
 {
     /// Serialize the inner data into a [`RawValue`].
-    pub fn serialize_payload(&self) -> serde_json::Result<ErrorPayload> {
+    pub fn serialize_payload(&self) -> crate::codec::Result<ErrorPayload> {
         Ok(ErrorPayload {
             code: self.code,
             message: self.message.clone(),
@@ -184,11 +184,7 @@ where
 /// Inspired by ethers-js logic:
 /// <https://github.com/ethers-io/ethers.js/blob/9f990c57f0486728902d4b8e049536f2bb3487ee/packages/providers/src.ts/json-rpc-provider.ts#L25-L53>
 fn spelunk_revert(value: &Value) -> Option<Bytes> {
-    match value {
-        Value::String(s) => s.parse().ok(),
-        Value::Object(o) => o.values().find_map(spelunk_revert),
-        _ => None,
-    }
+    crate::codec::find_object_string(value, |text| text.parse().ok())
 }
 
 impl<ErrData: fmt::Display> fmt::Display for ErrorPayload<ErrData> {
@@ -336,7 +332,7 @@ where
     /// - `None` if the error has no `data` field.
     /// - `Some(Ok(data))` if the error has a `data` field that can be deserialized.
     /// - `Some(Err(err))` if the error has a `data` field that can't be deserialized.
-    pub fn try_data_as<T: Deserialize<'a>>(&'a self) -> Option<serde_json::Result<T>> {
+    pub fn try_data_as<T: Deserialize<'a>>(&'a self) -> Option<crate::codec::Result<T>> {
         self.data.as_ref().map(|data| crate::codec::from_str(data.borrow().get()))
     }
 
@@ -368,7 +364,7 @@ where
     /// <https://github.com/ethers-io/ethers.js/blob/9f990c57f0486728902d4b8e049536f2bb3487ee/packages/providers/src.ts/json-rpc-provider.ts#L25-L53>
     pub fn as_revert_data(&self) -> Option<Bytes> {
         if self.message.contains("revert") {
-            let value = Value::deserialize(self.data.as_ref()?.borrow()).ok()?;
+            let value = crate::codec::from_str(self.data.as_ref()?.borrow().get()).ok()?;
             spelunk_revert(&value)
         } else {
             None
@@ -389,9 +385,9 @@ where
 
 #[cfg(test)]
 mod test {
+    use crate::codec::RawValue;
     use alloy_primitives::{B256, U256};
     use alloy_sol_types::sol;
-    use serde_json::value::RawValue;
 
     use super::BorrowedErrorPayload;
     use crate::{ErrorPayload, RpcError};
@@ -399,7 +395,7 @@ mod test {
     #[test]
     fn smooth_borrowing() {
         let json = r#"{ "code": -32000, "message": "b", "data": null }"#;
-        let payload: BorrowedErrorPayload<'_> = serde_json::from_str(json).unwrap();
+        let payload: BorrowedErrorPayload<'_> = crate::codec::from_str(json).unwrap();
 
         assert_eq!(payload.code, -32000);
         assert_eq!(payload.message, "b");
@@ -416,7 +412,7 @@ mod test {
 
         let json = r#"{ "code": -32000, "message": "b", "data": { "a": 5, "b": null } }"#;
 
-        let payload: BorrowedErrorPayload<'_> = serde_json::from_str(json).unwrap();
+        let payload: BorrowedErrorPayload<'_> = crate::codec::from_str(json).unwrap();
         let data: TestData = payload.try_data_as().unwrap().unwrap();
         assert_eq!(data, TestData { a: 5, b: None });
     }
@@ -424,7 +420,7 @@ mod test {
     #[test]
     fn missing_data() {
         let json = r#"{"code":-32007,"message":"20/second request limit reached - reduce calls per second or upgrade your account at quicknode.com"}"#;
-        let payload: ErrorPayload = serde_json::from_str(json).unwrap();
+        let payload: ErrorPayload = crate::codec::from_str(json).unwrap();
 
         assert_eq!(payload.code, -32007);
         assert_eq!(payload.message, "20/second request limit reached - reduce calls per second or upgrade your account at quicknode.com");
@@ -441,7 +437,7 @@ mod test {
         );
 
         let json = r#"{"code":3,"message":"execution reverted: ","data":"0x810f00230000000000000000000000000000000000000000000000000000000000000001"}"#;
-        let payload: ErrorPayload = serde_json::from_str(json).unwrap();
+        let payload: ErrorPayload = crate::codec::from_str(json).unwrap();
 
         let Errors::ErrorsErrors::SomeCustomError(value) =
             payload.as_decoded_interface_error::<Errors::ErrorsErrors>().unwrap();
@@ -456,7 +452,7 @@ mod test {
     #[test]
     fn max_concurrent_requests() {
         let json = r#"{"code":1008,"message":"You have exceeded the maximum number of concurrent requests on a single WebSocket. At most 200 concurrent requests are allowed per WebSocket."}"#;
-        let payload: ErrorPayload = serde_json::from_str(json).unwrap();
+        let payload: ErrorPayload = crate::codec::from_str(json).unwrap();
         assert!(payload.is_retry_err());
     }
 
@@ -502,7 +498,7 @@ mod test {
         let tx_hash = "0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef";
         let json = format!(r#"{{"code":5,"message":"insufficient funds","data":"{}"}}"#, tx_hash);
 
-        let error_payload: ErrorPayload = serde_json::from_str(&json).unwrap();
+        let error_payload: ErrorPayload = crate::codec::from_str(&json).unwrap();
         let rpc_error: RpcError<(), Box<RawValue>> = RpcError::ErrorResp(error_payload);
 
         let extracted_hash = rpc_error.tx_hash_data();

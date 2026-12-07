@@ -1,11 +1,10 @@
-use crate::{ErrorPayload, Id, Response, ResponsePayload, SerializedRequest};
+use crate::{codec::RawValue, ErrorPayload, Id, Response, ResponsePayload, SerializedRequest};
 use alloy_primitives::map::HashSet;
 use http::HeaderMap;
 use serde::{
     de::{self, Deserializer, MapAccess, SeqAccess, Visitor},
     Deserialize, Serialize,
 };
-use serde_json::value::RawValue;
 use std::{borrow::Borrow, fmt, hash::Hash, marker::PhantomData};
 
 /// A [`RequestPacket`] is a [`SerializedRequest`] or a batch of serialized
@@ -65,10 +64,10 @@ impl RequestPacket {
     }
 
     /// Serialize the packet as a boxed [`RawValue`].
-    pub fn serialize(self) -> serde_json::Result<Box<RawValue>> {
+    pub fn serialize(self) -> crate::codec::Result<Box<RawValue>> {
         match self {
             Self::Single(single) => Ok(single.take_request()),
-            Self::Batch(batch) => serde_json::value::to_raw_value(&batch),
+            Self::Batch(batch) => crate::codec::to_raw_value(&batch),
         }
     }
 

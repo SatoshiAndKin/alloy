@@ -2,10 +2,10 @@
 #![allow(missing_docs)]
 
 use alloy_json_rpc::{
-    ErrorPayload, Id, Request, RequestPacket, Response, ResponsePacket, ResponsePayload,
+    codec::RawValue, ErrorPayload, Id, Request, RequestPacket, Response, ResponsePacket,
+    ResponsePayload,
 };
 use alloy_transport::{layers::RetryBackoffLayer, TransportFut};
-use serde_json::value::RawValue;
 use tower::{Layer, Service};
 
 #[tokio::test]

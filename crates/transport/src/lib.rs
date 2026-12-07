@@ -56,3 +56,6 @@ mod time {
     #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
     pub(crate) use std::time::Instant;
 }
+
+#[doc(hidden)]
+pub use alloy_json_rpc::codec;

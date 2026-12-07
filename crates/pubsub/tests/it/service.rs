@@ -46,11 +46,13 @@ struct Backend(ConnectionInterface);
 impl Backend {
     async fn recv(&mut self) -> Value {
         let req = within(self.0.recv_from_frontend()).await.expect("service dropped the backend");
-        serde_json::from_str(req.get()).unwrap()
+        alloy_json_rpc::codec::from_str(req.get()).unwrap()
     }
 
     fn send(&self, item: Value) {
-        self.0.send_to_frontend(serde_json::from_str(&item.to_string()).unwrap()).unwrap();
+        self.0
+            .send_to_frontend(alloy_json_rpc::codec::from_str(&item.to_string()).unwrap())
+            .unwrap();
     }
 
     fn respond(&self, id: u64, result: Value) {
@@ -90,7 +92,7 @@ fn request(method: &'static str, id: u64, params: Value) -> SerializedRequest {
 }
 
 fn to_json(req: &SerializedRequest) -> Value {
-    serde_json::from_str(req.serialized().get()).unwrap()
+    alloy_json_rpc::codec::from_str(req.serialized().get()).unwrap()
 }
 
 async fn subscribe(
@@ -104,7 +106,7 @@ async fn subscribe(
     assert_eq!(backend.recv().await["method"], "eth_subscribe");
     backend.respond(id, json!(server_id));
     let resp = within(resp).await.unwrap().unwrap();
-    serde_json::from_str(resp.payload.as_success().unwrap().get()).unwrap()
+    alloy_json_rpc::codec::from_str(resp.payload.as_success().unwrap().get()).unwrap()
 }
 
 #[tokio::test(start_paused = true)]
@@ -194,7 +196,8 @@ async fn subscription_response_carries_local_id() {
 
     let resp = within(resp).await.unwrap().unwrap();
     assert_eq!(resp.id, Id::Number(1));
-    let local_id: B256 = serde_json::from_str(resp.payload.as_success().unwrap().get()).unwrap();
+    let local_id: B256 =
+        alloy_json_rpc::codec::from_str(resp.payload.as_success().unwrap().get()).unwrap();
     let mut sub = frontend.get_subscription(local_id).await.unwrap();
     assert_eq!(sub.local_id, local_id);
 

@@ -30,8 +30,8 @@ fn fulfill() {
     for (method, raw, expected) in cases {
         let req = Request::new(method, Id::Number(1), json!(["newHeads"])).serialize().unwrap();
         let (in_flight, mut rx) = InFlight::new(req, 16);
-        let resp: Response = serde_json::from_str(raw).unwrap();
-        let serialized = serde_json::to_string(&resp).unwrap();
+        let resp: Response = alloy_json_rpc::codec::from_str(raw).unwrap();
+        let serialized = alloy_json_rpc::codec::to_string(&resp).unwrap();
 
         let fulfilled = in_flight.fulfill(resp);
 
@@ -45,7 +45,7 @@ fn fulfill() {
             Expected::Forwarded => {
                 assert!(fulfilled.is_none(), "{raw}");
                 let resp = rx.try_recv().unwrap().unwrap();
-                assert_eq!(serde_json::to_string(&resp).unwrap(), serialized);
+                assert_eq!(alloy_json_rpc::codec::to_string(&resp).unwrap(), serialized);
             }
             Expected::DeserError => {
                 assert!(fulfilled.is_none(), "{raw}");

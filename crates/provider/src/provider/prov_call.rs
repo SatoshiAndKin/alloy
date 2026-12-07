@@ -1,10 +1,9 @@
-use alloy_json_rpc::{RequestMeta, RpcRecv, RpcSend};
+use alloy_json_rpc::{codec::RawValue, RequestMeta, RpcRecv, RpcSend};
 use alloy_rpc_client::{RpcCall, Waiter};
 use alloy_transport::TransportResult;
 use futures::FutureExt;
 use http::{HeaderMap, HeaderName, HeaderValue};
 use pin_project::pin_project;
-use serde_json::value::RawValue;
 use std::{
     future::Future,
     pin::Pin,

@@ -241,13 +241,10 @@ struct CallBatchProviderInner<N: Network> {
 /// Any other shape is rejected. A `Call3` can only carry a target and calldata, so a request we
 /// cannot prove fits that shape must be sent as a regular `eth_call` rather than being silently
 /// stripped of its remaining fields when the multicall is built.
-fn is_multicall_compatible(value: &serde_json::Value) -> bool {
-    match value {
-        serde_json::Value::Object(obj) => {
-            obj.keys().all(|k| matches!(k.as_str(), "to" | "data" | "input"))
-        }
-        _ => false,
-    }
+fn is_multicall_compatible(value: &alloy_json_rpc::codec::Value) -> bool {
+    alloy_json_rpc::codec::dom::object_keys_match(value, |key| {
+        matches!(key, "to" | "data" | "input")
+    })
 }
 
 impl<N: Network> CallBatchProviderInner<N> {
@@ -280,7 +277,7 @@ impl<N: Network> CallBatchProviderInner<N> {
         // A `Call3` can only carry a target and calldata, so only batch requests that are known to
         // fit that shape. Anything that cannot be inspected (including a request that fails to
         // serialize) falls back to a regular `eth_call`, which is always correct.
-        if !serde_json::to_value(tx).is_ok_and(|value| is_multicall_compatible(&value)) {
+        if !alloy_json_rpc::codec::to_value(tx).is_ok_and(|value| is_multicall_compatible(&value)) {
             return false;
         }
         true
@@ -624,9 +621,10 @@ mod tests {
         let asserter = Asserter::new();
         let provider =
             ProviderBuilder::new().with_call_batching().connect_mocked_client(asserter.clone());
-        let payload =
-            serde_json::from_str(r#"{"code":-32005,"message":"rate limited","data":{"retry":5}}"#)
-                .unwrap();
+        let payload = alloy_json_rpc::codec::from_str(
+            r#"{"code":-32005,"message":"rate limited","data":{"retry":5}}"#,
+        )
+        .unwrap();
         asserter.push_failure(payload);
 
         let (block_number, chain_id) =
@@ -672,21 +670,21 @@ mod tests {
     #[test]
     fn multicall_compatibility_is_fail_closed() {
         // A `Call3` carries a target and calldata, and nothing else.
-        assert!(is_multicall_compatible(&serde_json::json!({})));
-        assert!(is_multicall_compatible(&serde_json::json!({ "to": COUNTER_ADDRESS })));
+        assert!(is_multicall_compatible(&alloy_json_rpc::codec::json!({})));
+        assert!(is_multicall_compatible(&alloy_json_rpc::codec::json!({ "to": COUNTER_ADDRESS })));
         assert!(is_multicall_compatible(
-            &serde_json::json!({ "to": COUNTER_ADDRESS, "data": "0x8381f58a" })
+            &alloy_json_rpc::codec::json!({ "to": COUNTER_ADDRESS, "data": "0x8381f58a" })
         ));
 
         // Any other field would be dropped when building the multicall.
         assert!(!is_multicall_compatible(
-            &serde_json::json!({ "to": COUNTER_ADDRESS, "gas": "0x1" })
+            &alloy_json_rpc::codec::json!({ "to": COUNTER_ADDRESS, "gas": "0x1" })
         ));
 
         // Shapes we cannot inspect at all must never be batched.
-        assert!(!is_multicall_compatible(&serde_json::json!([])));
-        assert!(!is_multicall_compatible(&serde_json::json!("0x")));
-        assert!(!is_multicall_compatible(&serde_json::Value::Null));
+        assert!(!is_multicall_compatible(&alloy_json_rpc::codec::json!([])));
+        assert!(!is_multicall_compatible(&alloy_json_rpc::codec::json!("0x")));
+        assert!(!is_multicall_compatible(&alloy_json_rpc::codec::json!(null)));
     }
 
     #[tokio::test]

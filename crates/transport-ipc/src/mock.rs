@@ -55,7 +55,7 @@ impl MockIpcServer {
 
     /// Add a reply to the server.
     pub fn add_reply<S: Serialize>(&mut self, s: S) {
-        let reply = serde_json::to_vec(&s).unwrap();
+        let reply = alloy_json_rpc::codec::to_vec(&s).unwrap();
         self.add_raw_reply(reply);
     }
 

@@ -30,7 +30,7 @@ impl From<String> for SubId {
 /// An ethereum-style notification, not to be confused with a JSON-RPC
 /// notification.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct EthNotification<T = Box<serde_json::value::RawValue>> {
+pub struct EthNotification<T = Box<crate::codec::RawValue>> {
     /// The subscription ID.
     pub subscription: SubId,
     /// The notification payload.
@@ -74,7 +74,7 @@ impl<'de> Deserialize<'de> for PubSubItem {
             Unknown,
         }
 
-        // Matches keys without borrowing them, so owned input such as `serde_json::Value` and
+        // Matches keys without borrowing them, so owned input such as `crate::codec::Value` and
         // keys containing escapes deserialize too.
         impl<'de> Deserialize<'de> for Field {
             #[inline]
@@ -207,7 +207,7 @@ mod tests {
         let notification = r#"{ "jsonrpc": "2.0", "method": "eth_subscription", "params": {"subscription": "0xcd0c3e8af590364c09d0fa6a1210faf5", "result": {"difficulty": "0xd9263f42a87", "uncles": []}} }
         "#;
 
-        let deser = serde_json::from_str::<PubSubItem>(notification).unwrap();
+        let deser = crate::codec::from_str::<PubSubItem>(notification).unwrap();
 
         match deser {
             PubSubItem::Notification(EthNotification { subscription, result }) => {
@@ -231,7 +231,7 @@ mod tests {
             }
         });
 
-        let notification: EthNotification = serde_json::from_value(header).unwrap();
+        let notification: EthNotification = crate::codec::from_str(&header.to_string()).unwrap();
         assert_eq!(notification.subscription, SubId::Number(U256::from(0x123)));
         assert_eq!(notification.result.get(), r#"{"difficulty":"0xabc","uncles":[]}"#);
     }
@@ -246,7 +246,7 @@ mod tests {
                 "result": "0x123456"
             }"#;
 
-        let deser = serde_json::from_str::<PubSubItem>(response).unwrap();
+        let deser = crate::codec::from_str::<PubSubItem>(response).unwrap();
 
         match deser {
             PubSubItem::Response(Response { id, payload }) => {
@@ -273,7 +273,7 @@ mod tests {
                 }
             }"#;
 
-        let deser = serde_json::from_str::<PubSubItem>(response).unwrap();
+        let deser = crate::codec::from_str::<PubSubItem>(response).unwrap();
 
         match deser {
             PubSubItem::Response(Response { id, payload }) => {
@@ -303,7 +303,7 @@ mod tests {
                 }
             }"#;
 
-        let deser = serde_json::from_str::<PubSubItem>(notification).unwrap();
+        let deser = crate::codec::from_str::<PubSubItem>(notification).unwrap();
 
         match deser {
             PubSubItem::Notification(EthNotification { subscription, result }) => {
@@ -322,7 +322,7 @@ mod tests {
             // params without subscription and result
             r#"{"jsonrpc": "2.0", "method": "eth_subscription", "params": {}}"#,
         ] {
-            assert!(serde_json::from_str::<PubSubItem>(invalid).is_err(), "{invalid}");
+            assert!(crate::codec::from_str::<PubSubItem>(invalid).is_err(), "{invalid}");
         }
     }
 }

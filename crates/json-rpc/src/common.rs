@@ -189,10 +189,10 @@ mod test {
             (TestCase { id: Id::String("".to_string()) }, r#"{"id":""}"#),
         ];
         for (case, expected) in cases {
-            let serialized = serde_json::to_string(&case).unwrap();
+            let serialized = crate::codec::to_string(&case).unwrap();
             assert_eq!(serialized, expected);
 
-            let deserialized: TestCase = serde_json::from_str(expected).unwrap();
+            let deserialized: TestCase = crate::codec::from_str(expected).unwrap();
             assert_eq!(deserialized, case);
         }
     }

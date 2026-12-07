@@ -6,7 +6,7 @@ use crate::{
     ProviderCall, ProviderLayer, RootProvider, RpcWithBlock, SendableTx,
 };
 use alloy_eips::{eip7928::BlockAccessList, BlockId};
-use alloy_json_rpc::{RpcError, RpcRecv, RpcSend};
+use alloy_json_rpc::{codec::RawValue, RpcError, RpcRecv, RpcSend};
 use alloy_network::Network;
 use alloy_network_primitives::TransactionResponse;
 use alloy_primitives::{
@@ -27,7 +27,6 @@ use alloy_transport::{TransportErrorKind, TransportResult};
 use lru::LruCache;
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
 use std::{
     borrow::Cow, future::IntoFuture, io::BufReader, marker::PhantomData, num::NonZero,
     path::PathBuf, sync::Arc,
@@ -133,7 +132,8 @@ macro_rules! cache_rpc_call_with_block {
         let cache = $cache;
         ProviderCall::BoxedFuture(Box::pin(async move {
             let result = $call.await?;
-            let json_str = serde_json::to_string(&result).map_err(TransportErrorKind::custom)?;
+            let json_str =
+                alloy_json_rpc::codec::to_string(&result).map_err(TransportErrorKind::custom)?;
             let hash = $req.params_hash()?;
             let _ = cache.put(hash, json_str);
             Ok(result)
@@ -179,8 +179,8 @@ where
 
             if should_cache {
                 if let Some(ref receipts) = result {
-                    let json_str =
-                        serde_json::to_string(receipts).map_err(TransportErrorKind::custom)?;
+                    let json_str = alloy_json_rpc::codec::to_string(receipts)
+                        .map_err(TransportErrorKind::custom)?;
                     let hash = req.params_hash()?;
                     let _ = cache.put(hash, json_str);
                 }
@@ -234,7 +234,8 @@ where
 
         let result = self.inner.get_logs(filter).await?;
 
-        let json_str = serde_json::to_string(&result).map_err(TransportErrorKind::custom)?;
+        let json_str =
+            alloy_json_rpc::codec::to_string(&result).map_err(TransportErrorKind::custom)?;
 
         let hash = req.params_hash()?;
         let _ = self.cache.put(hash, json_str);
@@ -299,7 +300,8 @@ where
                 // Pending transactions can transition to an included state with additional fields
                 // (e.g., block hash/number). Caching pending snapshots can hide these updates.
                 if tx.block_hash_num().is_some() {
-                    let json_str = serde_json::to_string(tx).map_err(TransportErrorKind::custom)?;
+                    let json_str =
+                        alloy_json_rpc::codec::to_string(tx).map_err(TransportErrorKind::custom)?;
                     let hash = req.params_hash()?;
                     let _ = cache.put(hash, json_str);
                 }
@@ -326,7 +328,8 @@ where
             let result = call.await?;
 
             if let Some(ref tx) = result {
-                let json_str = serde_json::to_string(tx).map_err(TransportErrorKind::custom)?;
+                let json_str =
+                    alloy_json_rpc::codec::to_string(tx).map_err(TransportErrorKind::custom)?;
                 let hash = req.params_hash()?;
                 let _ = cache.put(hash, json_str);
             }
@@ -355,8 +358,8 @@ where
             let result = call.await?;
 
             if let Some(ref receipt) = result {
-                let json_str =
-                    serde_json::to_string(receipt).map_err(TransportErrorKind::custom)?;
+                let json_str = alloy_json_rpc::codec::to_string(receipt)
+                    .map_err(TransportErrorKind::custom)?;
                 let hash = req.params_hash()?;
                 let _ = cache.put(hash, json_str);
             }
@@ -388,7 +391,7 @@ where
             ProviderCall::BoxedFuture(Box::pin(async move {
                 let result = call.await?;
 
-                let json_str = serde_json::to_string(&U64::from(result))
+                let json_str = alloy_json_rpc::codec::to_string(&U64::from(result))
                     .map_err(TransportErrorKind::custom)?;
                 let hash = req.params_hash()?;
                 let _ = cache.put(hash, json_str);
@@ -771,7 +774,7 @@ impl<Params: RpcSend> RequestType<Params> {
         // Merge the block_id + method + params and hash them.
         // Ignoring all other BlockIds than BlockId::Hash and
         // BlockId::Number(BlockNumberOrTag::Number(_)).
-        let hash = serde_json::to_string(&self.params())
+        let hash = alloy_json_rpc::codec::to_string(&self.params())
             .map(|p| {
                 keccak256(
                     match self.block_id {
@@ -860,7 +863,8 @@ impl SharedCache {
         T: for<'de> Deserialize<'de>,
     {
         let Some(cached) = self.get(key) else { return Ok(None) };
-        let result = serde_json::from_str(&cached).map_err(TransportErrorKind::custom)?;
+        let result =
+            alloy_json_rpc::codec::from_str(&cached).map_err(TransportErrorKind::custom)?;
         Ok(Some(result))
     }
 
@@ -876,7 +880,7 @@ impl SharedCache {
                 .collect()
         };
         let file = std::fs::File::create(path).map_err(TransportErrorKind::custom)?;
-        serde_json::to_writer(file, &entries).map_err(TransportErrorKind::custom)?;
+        alloy_json_rpc::codec::to_writer(file, &entries).map_err(TransportErrorKind::custom)?;
         Ok(())
     }
 
@@ -894,7 +898,7 @@ impl SharedCache {
         let file = std::fs::File::open(path).map_err(TransportErrorKind::custom)?;
         let file = BufReader::new(file);
         let entries: Vec<FsCacheEntry> =
-            serde_json::from_reader(file).map_err(TransportErrorKind::custom)?;
+            alloy_json_rpc::codec::from_reader(file).map_err(TransportErrorKind::custom)?;
         let mut cache = self.inner.write();
         for entry in entries {
             cache.put(entry.key, entry.value);
@@ -986,7 +990,7 @@ mod tests {
                 move |request: alloy_json_rpc::RequestPacket| {
                     let params = request.as_single().unwrap().params().unwrap();
                     let (_, block): (serde_json::Value, BlockId) =
-                        serde_json::from_str(params.get()).unwrap();
+                        alloy_json_rpc::codec::from_str(params.get()).unwrap();
                     blocks.write().push(block);
                     request
                 }
@@ -1015,7 +1019,7 @@ mod tests {
                 move |request: alloy_json_rpc::RequestPacket| {
                     let params = request.as_single().unwrap().params().unwrap();
                     let (_, block): (Address, BlockId) =
-                        serde_json::from_str(params.get()).unwrap();
+                        alloy_json_rpc::codec::from_str(params.get()).unwrap();
                     blocks.write().push(block);
                     request
                 }
@@ -1230,7 +1234,7 @@ mod tests {
         let req = RequestType::new("eth_getTransactionByHash", (tx_hash,));
         let cache_key = req.params_hash().unwrap();
 
-        let tx: Transaction = serde_json::from_str(
+        let tx: Transaction = alloy_json_rpc::codec::from_str(
             r#"{"hash":"0x018b2331d461a4aeedf6a1f9cc37463377578244e6a35216057a8370714e798f","nonce":"0x1","blockHash":"0x6e4e53d1de650d5a5ebed19b38321db369ef1dc357904284ecf4d89b8834969c","blockNumber":"0x2","transactionIndex":"0x0","from":"0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266","to":"0x5fbdb2315678afecb367f032d93f642f64180aa3","value":"0x0","gasPrice":"0x3a29f0f8","gas":"0x1c9c380","maxFeePerGas":"0xba43b7400","maxPriorityFeePerGas":"0x5f5e100","input":"0xd09de08a","r":"0xd309309a59a49021281cb6bb41d164c96eab4e50f0c1bd24c03ca336e7bc2bb7","s":"0x28a7f089143d0a1355ebeb2a1b9f0e5ad9eca4303021c1400d61bc23c9ac5319","v":"0x0","yParity":"0x0","chainId":"0x7a69","accessList":[],"type":"0x2"}"#,
         )
         .unwrap();
@@ -1288,12 +1292,12 @@ mod tests {
         let req = RequestType::new("eth_getTransactionByHash", (tx_hash,));
         let cache_key = req.params_hash().unwrap();
 
-        let pending_tx: Transaction = serde_json::from_str(
+        let pending_tx: Transaction = alloy_json_rpc::codec::from_str(
             r#"{"hash":"0x018b2331d461a4aeedf6a1f9cc37463377578244e6a35216057a8370714e798f","nonce":"0x1","blockHash":null,"blockNumber":null,"transactionIndex":null,"from":"0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266","to":"0x5fbdb2315678afecb367f032d93f642f64180aa3","value":"0x0","gasPrice":"0x3a29f0f8","gas":"0x1c9c380","maxFeePerGas":"0xba43b7400","maxPriorityFeePerGas":"0x5f5e100","input":"0xd09de08a","r":"0xd309309a59a49021281cb6bb41d164c96eab4e50f0c1bd24c03ca336e7bc2bb7","s":"0x28a7f089143d0a1355ebeb2a1b9f0e5ad9eca4303021c1400d61bc23c9ac5319","v":"0x0","yParity":"0x0","chainId":"0x7a69","accessList":[],"type":"0x2"}"#,
         )
         .unwrap();
 
-        let mined_tx: Transaction = serde_json::from_str(
+        let mined_tx: Transaction = alloy_json_rpc::codec::from_str(
             r#"{"hash":"0x018b2331d461a4aeedf6a1f9cc37463377578244e6a35216057a8370714e798f","nonce":"0x1","blockHash":"0x6e4e53d1de650d5a5ebed19b38321db369ef1dc357904284ecf4d89b8834969c","blockNumber":"0x2","transactionIndex":"0x0","from":"0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266","to":"0x5fbdb2315678afecb367f032d93f642f64180aa3","value":"0x0","gasPrice":"0x3a29f0f8","gas":"0x1c9c380","maxFeePerGas":"0xba43b7400","maxPriorityFeePerGas":"0x5f5e100","input":"0xd09de08a","r":"0xd309309a59a49021281cb6bb41d164c96eab4e50f0c1bd24c03ca336e7bc2bb7","s":"0x28a7f089143d0a1355ebeb2a1b9f0e5ad9eca4303021c1400d61bc23c9ac5319","v":"0x0","yParity":"0x0","chainId":"0x7a69","accessList":[],"type":"0x2"}"#,
         )
         .unwrap();
@@ -1355,7 +1359,7 @@ mod tests {
         let req = RequestType::new("eth_getTransactionReceipt", (tx_hash,));
         let cache_key = req.params_hash().unwrap();
 
-        let receipt: TransactionReceipt = serde_json::from_str(
+        let receipt: TransactionReceipt = alloy_json_rpc::codec::from_str(
             r#"{
                 "transactionHash": "0xea1093d492a1dcb1bef708f771a99a96ff05dcab81ca76c31940300177fcf49f",
                 "blockHash": "0x8e38b4dbf6b11fcc3b9dee84fb7986e29ca0a02cecd8977c161ff7333329681e",

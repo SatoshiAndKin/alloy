@@ -1,6 +1,6 @@
 use crate::{TransportError, TransportResult};
+use alloy_json_rpc::codec::{to_raw_value, RawValue};
 use serde::Serialize;
-use serde_json::value::{to_raw_value, RawValue};
 use std::future::Future;
 use url::{Host, Url};
 

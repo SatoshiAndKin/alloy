@@ -1,7 +1,7 @@
 use crate::{client::RpcClientInner, ClientRef};
 use alloy_json_rpc::{
-    transform_response, try_deserialize_ok, Id, Request, RequestPacket, ResponsePacket, RpcRecv,
-    RpcSend, SerializedRequest,
+    codec::RawValue, transform_response, try_deserialize_ok, Id, Request, RequestPacket,
+    ResponsePacket, RpcRecv, RpcSend, SerializedRequest,
 };
 use alloy_primitives::map::HashMap;
 use alloy_transport::{
@@ -9,7 +9,6 @@ use alloy_transport::{
 };
 use futures::FutureExt;
 use pin_project::pin_project;
-use serde_json::value::RawValue;
 use std::{
     borrow::Cow,
     future::{Future, IntoFuture},

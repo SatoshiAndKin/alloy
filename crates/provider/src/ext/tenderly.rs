@@ -111,7 +111,7 @@ pub trait TenderlyApi<N: Network>: Send + Sync {
     async fn tenderly_get_contract_abi(
         &self,
         address: Address,
-    ) -> TransportResult<Vec<serde_json::Value>>;
+    ) -> TransportResult<Vec<alloy_json_rpc::codec::Value>>;
 
     /// Returns an array of storage changes for a given contract address starting from the specified
     /// offset.
@@ -240,7 +240,7 @@ where
     async fn tenderly_get_contract_abi(
         &self,
         address: Address,
-    ) -> TransportResult<Vec<serde_json::Value>> {
+    ) -> TransportResult<Vec<alloy_json_rpc::codec::Value>> {
         self.client().request("tenderly_getContractAbi", (address,)).await
     }
 

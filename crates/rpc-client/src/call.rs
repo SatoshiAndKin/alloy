@@ -1,12 +1,11 @@
 use alloy_json_rpc::{
-    transform_response, try_deserialize_ok, Request, RequestMeta, RequestPacket, ResponsePacket,
-    RpcRecv, RpcResult, RpcSend, SerializedRequest,
+    codec::RawValue, transform_response, try_deserialize_ok, Request, RequestMeta, RequestPacket,
+    ResponsePacket, RpcRecv, RpcResult, RpcSend, SerializedRequest,
 };
 use alloy_transport::{
     BoxTransport, IntoBoxTransport, RpcFut, TransportError, TransportErrorKind, TransportResult,
 };
 use futures::FutureExt;
-use serde_json::value::RawValue;
 use std::{
     fmt,
     future::Future,
@@ -115,7 +114,7 @@ fn trace_request(meta: &RequestMeta, request: &dyn fmt::Debug) {
 }
 
 #[inline(never)]
-fn trace_serialize_failed(err: &serde_json::Error) {
+fn trace_serialize_failed(err: &alloy_json_rpc::codec::Error) {
     trace!(?err, "failed to serialize request");
 }
 

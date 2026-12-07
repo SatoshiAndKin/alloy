@@ -44,7 +44,7 @@
 //!
 //! [`Request`], [`Response`], and similar types are generic over the
 //! actual data being passed to and from the RPC. We can achieve partial
-//! (de)serialization by making them generic over a `serde_json::RawValue`.
+//! (de)serialization by making them generic over a [`codec::RawValue`].
 //!
 //! - For [`Request`] - [`PartiallySerializedRequest`] is a `Request<Box<RawValue>`. It represents a
 //!   `Request` whose parameters have been serialized. [`SerializedRequest`], on the other hand is a
@@ -80,8 +80,12 @@ extern crate tracing;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::fmt::Debug;
 
-#[doc(hidden)]
 pub mod codec;
+
+// Cargo features are additive. The default backend remains a manifest dependency
+// when the Sonic feature selects different code.
+#[cfg(all(feature = "sonic-rs", any(target_arch = "aarch64", target_arch = "x86_64")))]
+use serde_json as _;
 
 mod common;
 pub use common::Id;

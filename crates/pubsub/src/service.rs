@@ -4,13 +4,14 @@ use crate::{
     managers::{InFlight, RequestManager, SubscriptionManager},
     PubSubConnect, PubSubFrontend, RawSubscription,
 };
-use alloy_json_rpc::{Id, PubSubItem, Request, Response, ResponsePayload, RpcError, SubId};
+use alloy_json_rpc::{
+    codec::RawValue, Id, PubSubItem, Request, Response, ResponsePayload, RpcError, SubId,
+};
 use alloy_primitives::B256;
 use alloy_transport::{
     utils::{to_json_raw_value, Spawnable},
     SharedTransportError, TransportError, TransportErrorKind, TransportResult,
 };
-use serde_json::value::RawValue;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 
@@ -510,7 +511,8 @@ mod tests {
 
         service
             .handle_item(
-                serde_json::from_str(r#"{"jsonrpc":"2.0","id":2,"result":"0x1"}"#).unwrap(),
+                alloy_json_rpc::codec::from_str(r#"{"jsonrpc":"2.0","id":2,"result":"0x1"}"#)
+                    .unwrap(),
             )
             .unwrap();
         let response = live.await.unwrap();

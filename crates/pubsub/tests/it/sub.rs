@@ -1,7 +1,7 @@
+use alloy_json_rpc::codec::RawValue;
 use alloy_primitives::B256;
 use alloy_pubsub::{RawSubscription, SubscriptionItem};
 use futures::StreamExt;
-use serde_json::value::RawValue;
 use tokio::sync::broadcast::{self, error::RecvError};
 
 fn subscription(capacity: usize, items: &[&str]) -> RawSubscription {

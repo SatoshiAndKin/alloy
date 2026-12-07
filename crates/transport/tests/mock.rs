@@ -1,9 +1,8 @@
 //! Request recording of the [`MockTransport`].
 #![allow(missing_docs)]
 
-use alloy_json_rpc::{Id, Request, RequestPacket, RpcSend, SerializedRequest};
+use alloy_json_rpc::{codec::RawValue, Id, Request, RequestPacket, RpcSend, SerializedRequest};
 use alloy_transport::mock::{Asserter, MockTransport};
-use serde_json::value::RawValue;
 use tower::ServiceExt;
 
 fn request(id: u64, method: &'static str, params: impl RpcSend) -> SerializedRequest {

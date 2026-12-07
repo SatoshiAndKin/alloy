@@ -45,7 +45,8 @@ use url::Url;
 
 #[cfg(any(feature = "reqwest", all(not(target_family = "wasm"), feature = "hyper")))]
 fn json_rpc_error_response(body: &[u8]) -> Option<alloy_json_rpc::ResponsePacket> {
-    let response = serde_json::from_slice::<alloy_json_rpc::ResponsePacket>(body).ok()?;
+    let response =
+        alloy_json_rpc::codec::from_slice::<alloy_json_rpc::ResponsePacket>(body).ok()?;
     response.is_error().then_some(response)
 }
 
@@ -121,7 +122,7 @@ where
     // Deserialize a Box<RawValue> from the body. If deserialization fails, return
     // the body as a string in the error. The conversion to String
     // is lossy and may not cover all the bytes in the body.
-    serde_json::from_slice(body).map_err(|err| {
+    alloy_json_rpc::codec::from_slice(body).map_err(|err| {
         alloy_transport::TransportError::deser_err(err, String::from_utf8_lossy(body))
     })
 }

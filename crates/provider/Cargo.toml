@@ -59,7 +59,6 @@ futures-utils-wasm.workspace = true
 futures.workspace = true
 lru.workspace = true
 pin-project.workspace = true
-serde_json.workspace = true
 serde.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "macros"] }
@@ -80,6 +79,7 @@ parking_lot.workspace = true
 wasmtimer.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
 alloy-consensus = { workspace = true, features = ["kzg", "k256"] }
 alloy-primitives = { workspace = true, features = ["rand"] }
 alloy-node-bindings.workspace = true

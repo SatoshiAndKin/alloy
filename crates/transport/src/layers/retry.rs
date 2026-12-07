@@ -472,7 +472,7 @@ mod tests {
         let inner = tower::service_fn(|_| -> TransportFut<'static> {
             Box::pin(async {
                 Err(TransportError::ErrorResp(
-                    serde_json::from_str(
+                    alloy_json_rpc::codec::from_str(
                         r#"{"code":-32005,"message":"rate limited","data":{"limit":10}}"#,
                     )
                     .unwrap(),

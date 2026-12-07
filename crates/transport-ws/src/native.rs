@@ -1,8 +1,9 @@
 use crate::{WsBackend, DEFAULT_KEEPALIVE};
 use alloy_pubsub::PubSubConnect;
-use alloy_transport::{utils::Spawnable, Authorization, TransportErrorKind, TransportResult};
+use alloy_transport::{
+    codec::RawValue, utils::Spawnable, Authorization, TransportErrorKind, TransportResult,
+};
 use futures::{SinkExt, StreamExt};
-use serde_json::value::RawValue;
 use std::time::Duration;
 use tokio::time::sleep;
 use tokio_tungstenite::{

@@ -1,9 +1,8 @@
 use crate::WeakClient;
-use alloy_json_rpc::{RpcRecv, RpcSend};
+use alloy_json_rpc::{codec::RawValue, RpcRecv, RpcSend};
 use alloy_transport::utils::Spawnable;
 use futures::{ready, stream::FusedStream, Future, FutureExt, Stream, StreamExt};
 use serde::Serialize;
-use serde_json::value::RawValue;
 use std::{
     borrow::Cow,
     collections::HashSet,
