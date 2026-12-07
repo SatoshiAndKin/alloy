@@ -52,44 +52,38 @@ impl IpcBackend {
             let (read, mut writer) = self.stream.split();
             let mut read = ReadJsonStream::new(read).fuse();
 
-            let err = loop {
-                select! {
-                    biased;
-                    item = self.interface.recv_from_frontend() => {
-                        match item {
-                            Some(msg) => {
-                                let bytes = msg.get();
-                                if let Err(err) = writer.write_all(bytes.as_bytes()).await {
-                                    error!(%err, "Failed to write to IPC socket");
-                                    break Some(TransportErrorKind::custom(err));
-                                }
-                            },
-                            // dispatcher has gone away, or shutdown was received
-                            None => {
-                                debug!("Frontend has gone away");
-                                break None;
-                            },
-                        }
-                    }
-                    // Read from the socket.
-                    item = read.next() => {
-                        match item {
-                            Some(Ok(item)) => {
-                                if self.interface.send_to_frontend(item).is_err() {
-                                    debug!("Frontend has gone away");
-                                    break None;
-                                }
-                            }
-                            Some(Err(err)) => {
-                                break Some(TransportErrorKind::custom(err));
-                            }
-                            None => {
-                                debug!("IPC read stream ended");
-                                break Some(TransportErrorKind::backend_gone());
-                            }
-                        }
+            let to_frontend = self.interface.frontend_sender();
+            // Keep one ordered writer while the reader drains peer responses.
+            let writes = async {
+                while let Some(msg) = self.interface.recv_from_frontend().await {
+                    if let Err(err) = writer.write_all(msg.get().as_bytes()).await {
+                        error!(%err, "Failed to write to IPC socket");
+                        return Some(TransportErrorKind::custom(err));
                     }
                 }
+                debug!("Frontend has gone away");
+                None
+            };
+            let reads = async {
+                while let Some(item) = read.next().await {
+                    match item {
+                        Ok(item) => {
+                            if to_frontend.send(item).is_err() {
+                                debug!("Frontend has gone away");
+                                return None;
+                            }
+                        }
+                        Err(err) => return Some(TransportErrorKind::custom(err)),
+                    }
+                }
+                debug!("IPC read stream ended");
+                Some(TransportErrorKind::backend_gone())
+            };
+            // First completion cancels the other direction, including a blocked write.
+            let err = select! {
+                _ = to_frontend.closed() => None,
+                err = reads => err,
+                err = writes => err,
             };
             if let Some(err) = err {
                 self.interface.close_with_transport_error(err);
@@ -483,6 +477,373 @@ mod tests {
     use serde_json::value::RawValue;
     use std::future::poll_fn;
 
+    /// The server writes the first response before it drains the second request.
+    /// Both messages exceed the socket buffers, so progress requires full duplex IO.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn reads_response_while_request_write_is_blocked() {
+        use alloy_json_rpc::Request;
+        use alloy_pubsub::PubSubConnect;
+        use std::time::Duration;
+        use tokio::{io::AsyncReadExt, sync::oneshot, task::JoinSet, time::timeout};
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("duplex.ipc");
+        let listener = tokio::net::UnixListener::bind(&path).unwrap();
+        let (first_read_tx, first_read_rx) = oneshot::channel();
+        let (drain_tx, drain_rx) = oneshot::channel();
+        let large_params = "a".repeat(4 * 1024 * 1024);
+        let second = Request::new("second", 2.into(), [large_params]).serialize().unwrap();
+        let second_bytes = second.serialized().get().as_bytes().to_vec();
+        let result = "b".repeat(4 * 1024 * 1024);
+        let response = serde_json::to_vec(&serde_json::json!({
+            "jsonrpc": "2.0", "id": 1, "result": result,
+        }))
+        .unwrap();
+
+        // JoinSet aborts the server on a failed assertion or timeout.
+        let mut tasks = JoinSet::new();
+        tasks.spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let (mut reader, mut writer) = stream.into_split();
+            let first =
+                ReadJsonStream::<_, Box<RawValue>>::new(&mut reader).next().await.unwrap().unwrap();
+            assert!(first.get().contains("first"));
+            first_read_tx.send(()).unwrap();
+            let mut prefix = [0];
+            reader.read_exact(&mut prefix).await.unwrap();
+            assert_eq!(prefix[0], second_bytes[0]);
+            writer.write_all(&response).await.unwrap();
+            drain_rx.await.unwrap();
+            let mut rest = vec![0; second_bytes.len() - 1];
+            reader.read_exact(&mut rest).await.unwrap();
+            assert_eq!(rest, second_bytes[1..]);
+            writer.write_all(br#"{"jsonrpc":"2.0","id":2,"result":"0x2"}"#).await.unwrap();
+        });
+
+        let frontend = IpcConnect::new(path).into_service().await.unwrap();
+        let first = Request::new("first", 1.into(), ()).serialize().unwrap();
+        let exchange = async {
+            let first = frontend.send(first);
+            tokio::pin!(first);
+            // Poll the first call until the server confirms receipt.
+            select! {
+                response = &mut first => panic!("response arrived before the server wrote: {response:?}"),
+                received = first_read_rx => received.unwrap(),
+            }
+            let second = frontend.send(second);
+            tokio::pin!(second);
+            let first = select! {
+                response = &mut first => response.unwrap(),
+                response = &mut second => panic!("second response arrived first: {response:?}"),
+            };
+            assert_eq!(first.id, 1.into());
+            let ResponsePayload::Success(raw) = first.payload else { panic!("expected success") };
+            assert_eq!(serde_json::from_str::<String>(raw.get()).unwrap(), result);
+            drain_tx.send(()).unwrap();
+            let second = second.await.unwrap();
+            assert_eq!(second.id, 2.into());
+            let ResponsePayload::Success(raw) = second.payload else { panic!("expected success") };
+            assert_eq!(raw.get(), "\"0x2\"");
+            tasks.join_next().await.unwrap().unwrap();
+        };
+        timeout(Duration::from_secs(5), exchange)
+            .await
+            .expect("blocked request write must not prevent response reads");
+    }
+
+    /// An incomplete response must not hold up the next request on the same socket.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn writes_request_while_response_is_incomplete() {
+        use alloy_json_rpc::Request;
+        use alloy_pubsub::PubSubConnect;
+        use std::time::Duration;
+        use tokio::{sync::oneshot, task::JoinSet, time::timeout};
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("partial-response.ipc");
+        let listener = tokio::net::UnixListener::bind(&path).unwrap();
+        let (partial_tx, partial_rx) = oneshot::channel();
+        let mut tasks = JoinSet::new();
+        tasks.spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let (reader, mut writer) = stream.into_split();
+            let mut requests = ReadJsonStream::<_, Box<RawValue>>::new(reader);
+            let first = requests.next().await.unwrap().unwrap();
+            assert!(first.get().contains("first"));
+            writer.write_all(br#"{"jsonrpc":"2.0","id":1,"result":"0x"#).await.unwrap();
+            partial_tx.send(()).unwrap();
+            // Do not finish the response until the next request arrives.
+            let second = requests.next().await.unwrap().unwrap();
+            assert!(second.get().contains("second"));
+            writer.write_all(br#"1"}{"jsonrpc":"2.0","id":2,"result":"0x2"}"#).await.unwrap();
+        });
+        let frontend = IpcConnect::new(path).into_service().await.unwrap();
+        let first = Request::new("first", 1.into(), ()).serialize().unwrap();
+        let second = Request::new("second", 2.into(), ()).serialize().unwrap();
+        let exchange = async {
+            let first = frontend.send(first);
+            tokio::pin!(first);
+            select! {
+                response = &mut first => panic!("response was incomplete: {response:?}"),
+                sent = partial_rx => sent.unwrap(),
+            }
+            let (first, second) = tokio::join!(first, frontend.send(second));
+            for (response, id) in [(first.unwrap(), 1), (second.unwrap(), 2)] {
+                assert_eq!(response.id, id.into());
+                let ResponsePayload::Success(raw) = response.payload else {
+                    panic!("expected success")
+                };
+                assert_eq!(raw.get(), format!("\"0x{id}\""));
+            }
+            tasks.join_next().await.unwrap().unwrap();
+        };
+        timeout(Duration::from_secs(5), exchange)
+            .await
+            .expect("partial response must not block writes");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn dropping_frontend_cancels_blocked_write() {
+        use alloy_json_rpc::Request;
+        use alloy_pubsub::PubSubConnect;
+        use std::time::Duration;
+        use tokio::{io::AsyncReadExt, sync::oneshot, task::JoinSet, time::timeout};
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("shutdown.ipc");
+        let listener = tokio::net::UnixListener::bind(&path).unwrap();
+        let (started_tx, started_rx) = oneshot::channel();
+        let (drain_tx, drain_rx) = oneshot::channel();
+        let request =
+            Request::new("large", 1.into(), ["a".repeat(4 * 1024 * 1024)]).serialize().unwrap();
+        let request_len = request.serialized().get().len();
+        let mut tasks = JoinSet::new();
+        tasks.spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut prefix = [0];
+            stream.read_exact(&mut prefix).await.unwrap();
+            started_tx.send(()).unwrap();
+            drain_rx.await.unwrap();
+            let mut rest = Vec::new();
+            stream.read_to_end(&mut rest).await.unwrap();
+            assert!(rest.len() < request_len - 1, "shutdown must cancel the pending write");
+        });
+
+        let frontend = IpcConnect::new(path).into_service().await.unwrap();
+        let exchange = async {
+            {
+                let call = frontend.send(request);
+                tokio::pin!(call);
+                select! {
+                    response = &mut call => panic!("server sent no response: {response:?}"),
+                    started = started_rx => started.unwrap(),
+                }
+            }
+            drop(frontend);
+            drain_tx.send(()).unwrap();
+            tasks.join_next().await.unwrap().unwrap();
+        };
+        timeout(Duration::from_secs(5), exchange)
+            .await
+            .expect("frontend shutdown must close a blocked IPC socket");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn read_failure_cancels_blocked_write() {
+        use alloy_json_rpc::Request;
+        use alloy_pubsub::{ConnectionHandle, PubSubConnect};
+        use alloy_transport::{TransportErrorKind, TransportResult};
+        use std::{
+            path::PathBuf,
+            sync::{
+                atomic::{AtomicUsize, Ordering},
+                Arc,
+            },
+            time::Duration,
+        };
+        use tokio::{io::AsyncReadExt, sync::oneshot, task::JoinSet, time::timeout};
+
+        struct NoReconnect(IpcConnect<PathBuf>, Arc<AtomicUsize>);
+        impl PubSubConnect for NoReconnect {
+            fn is_local(&self) -> bool {
+                true
+            }
+            async fn connect(&self) -> TransportResult<ConnectionHandle> {
+                self.0.connect().await
+            }
+            async fn try_reconnect(&self) -> TransportResult<ConnectionHandle> {
+                self.1.fetch_add(1, Ordering::Relaxed);
+                Err(TransportErrorKind::non_retryable_str("test reconnect stopped"))
+            }
+        }
+
+        // Keep the server's reader open. Only EOF or invalid JSON on its write
+        // half can release the client; a failed client write cannot mask the bug.
+        for invalid_json in [false, true] {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join("read-error.ipc");
+            let listener = tokio::net::UnixListener::bind(&path).unwrap();
+            let (stop_tx, stop_rx) = oneshot::channel();
+            let mut tasks = JoinSet::new();
+            tasks.spawn(async move {
+                let (stream, _) = listener.accept().await.unwrap();
+                let (mut reader, mut writer) = stream.into_split();
+                let mut prefix = [0];
+                reader.read_exact(&mut prefix).await.unwrap();
+                if invalid_json {
+                    writer.write_all(b"invalid").await.unwrap();
+                } else {
+                    writer.shutdown().await.unwrap();
+                }
+                stop_rx.await.unwrap();
+                drop(reader);
+            });
+            let reconnects = Arc::new(AtomicUsize::new(0));
+            let frontend = NoReconnect(IpcConnect::new(path), reconnects.clone())
+                .into_service()
+                .await
+                .unwrap();
+            let request =
+                Request::new("large", 1.into(), ["a".repeat(4 * 1024 * 1024)]).serialize().unwrap();
+            let error = timeout(Duration::from_secs(5), frontend.send(request))
+                .await
+                .expect("read failure must cancel a pending IPC write")
+                .unwrap_err();
+            assert!(error.as_transport_err().unwrap().is_non_retryable());
+            assert!(error.to_string().contains("test reconnect stopped"));
+            assert_eq!(reconnects.load(Ordering::Relaxed), 1);
+            stop_tx.send(()).unwrap();
+            tasks.join_next().await.unwrap().unwrap();
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn native_batch_and_single_reply_independently_on_the_same_stream() {
+        use alloy_json_rpc::Request;
+        use alloy_pubsub::PubSubConnect;
+        use std::time::Duration;
+        use tokio::{sync::oneshot, task::JoinSet, time::timeout};
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("batch.ipc");
+        let listener = tokio::net::UnixListener::bind(&path).unwrap();
+        let (batch_read_tx, batch_read_rx) = oneshot::channel();
+        let (reply_batch_tx, reply_batch_rx) = oneshot::channel();
+        let mut tasks = JoinSet::new();
+        tasks.spawn(async move {
+            let (stream, _) = listener.accept().await.unwrap();
+            let (reader, mut writer) = stream.into_split();
+            let mut reader = ReadJsonStream::<_, serde_json::Value>::new(reader);
+            let batch = reader.next().await.unwrap().unwrap();
+            let batch = batch.as_array().expect("one native array");
+            assert_eq!(batch.len(), 2);
+            assert_eq!(batch[0]["id"], 1);
+            assert_eq!(batch[1]["id"], 2);
+            batch_read_tx.send(()).unwrap();
+
+            let single = reader.next().await.unwrap().unwrap();
+            assert_eq!(single["id"], 3);
+            writer.write_all(br#"{"jsonrpc":"2.0","id":3,"result":"single"}"#).await.unwrap();
+
+            // An independent single response must arrive before this batch.
+            reply_batch_rx.await.unwrap();
+            writer.write_all(br#"[{"jsonrpc":"2.0","id":2,"result":"second"},"#).await.unwrap();
+            writer.write_all(br#"{"jsonrpc":"2.0","id":1,"result":"first"}]"#).await.unwrap();
+
+            let malformed = reader.next().await.unwrap().unwrap();
+            assert_eq!(malformed.as_array().unwrap().len(), 2);
+            writer
+                .write_all(br#"[{"jsonrpc":"2.0","id":4,"result":"only member"}]"#)
+                .await
+                .unwrap();
+
+            let next = reader.next().await.unwrap().unwrap();
+            assert_eq!(next["id"], 6);
+            writer
+                .write_all(br#"{"jsonrpc":"2.0","id":6,"result":"still connected"}"#)
+                .await
+                .unwrap();
+        });
+
+        let frontend = IpcConnect::new(path).with_wire_batches(true).into_service().await.unwrap();
+        let make_request = |id: u64| Request::new("eth_call", id.into(), ()).serialize().unwrap();
+        timeout(Duration::from_secs(5), async {
+            let reserved = Request::new("eth_call", "unsubscribe-reserved".to_owned().into(), ())
+                .serialize()
+                .unwrap();
+            let error = frontend.send_wire_batch(vec![reserved]).await.unwrap_err();
+            assert!(error.to_string().contains("invalid or duplicate native batch request ID"));
+            let (observed_tx, observed_rx) = oneshot::channel();
+            let batch = frontend.send_wire_batch_observed(
+                vec![make_request(1), make_request(2)],
+                move |queue, dispatch| observed_tx.send((queue, dispatch)).unwrap(),
+            );
+            tokio::pin!(batch);
+            select! {
+                result = &mut batch => panic!("batch replied too early: {result:?}"),
+                observed = batch_read_rx => observed.unwrap(),
+            }
+            observed_rx.await.unwrap();
+            let single = frontend.send(make_request(3)).await.unwrap();
+            assert_eq!(single.id, 3.into());
+            reply_batch_tx.send(()).unwrap();
+            let responses = batch.await.unwrap();
+            assert_eq!(
+                responses.iter().map(|reply| reply.id.clone()).collect::<Vec<_>>(),
+                [2.into(), 1.into()]
+            );
+            let malformed = frontend.send_wire_batch(vec![make_request(4), make_request(5)]).await;
+            assert!(malformed.unwrap_err().to_string().contains("missing, unknown, or duplicate"));
+            assert_eq!(frontend.send(make_request(6)).await.unwrap().id, 6.into());
+            tasks.join_next().await.unwrap().unwrap();
+        })
+        .await
+        .expect("IPC framing and concurrent progress");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_disconnected_native_batch_is_returned_to_its_caller_without_replay() {
+        use alloy_json_rpc::Request;
+        use alloy_pubsub::PubSubConnect;
+        use std::time::Duration;
+        use tokio::{task::JoinSet, time::timeout};
+
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("batch-disconnect.ipc");
+        let listener = tokio::net::UnixListener::bind(&path).unwrap();
+        let mut tasks = JoinSet::new();
+        tasks.spawn(async move {
+            {
+                let (stream, _) = listener.accept().await.unwrap();
+                let mut reader = ReadJsonStream::<_, serde_json::Value>::new(stream);
+                let batch = reader.next().await.unwrap().unwrap();
+                assert_eq!(batch.as_array().unwrap().len(), 2);
+            }
+            let (stream, _) = listener.accept().await.unwrap();
+            let (reader, mut writer) = stream.into_split();
+            let mut reader = ReadJsonStream::<_, serde_json::Value>::new(reader);
+            let next = reader.next().await.unwrap().unwrap();
+            assert_eq!(next["id"], 3, "a disconnected batch must not be replayed");
+            writer.write_all(br#"{"jsonrpc":"2.0","id":3,"result":true}"#).await.unwrap();
+        });
+        let frontend = IpcConnect::new(path).with_wire_batches(true).into_service().await.unwrap();
+        let make_request = |id: u64| Request::new("eth_call", id.into(), ()).serialize().unwrap();
+        timeout(Duration::from_secs(5), async {
+            let result = frontend.send_wire_batch(vec![make_request(1), make_request(2)]).await;
+            assert!(result.unwrap_err().as_transport_err().unwrap().is_backend_gone());
+            assert_eq!(frontend.send(make_request(3)).await.unwrap().id, 3.into());
+            tasks.join_next().await.unwrap().unwrap();
+        })
+        .await
+        .expect("IPC reconnect and independent request");
+    }
+
     const JSON_RPC_ERROR: &[u8] = br#"{
         "jsonrpc": "2.0",
         "id": 1766,
@@ -717,7 +1078,7 @@ mod tests {
                     ResponsePayload::Success(_) => panic!("expected error payload"),
                 }
             }
-            PubSubItem::Notification(_) => panic!("expected response"),
+            _ => panic!("expected response"),
         }
     }
 
@@ -754,7 +1115,7 @@ mod tests {
 
     #[tokio::test]
     async fn wrong_shape_frame_returns_error_instead_of_wedging() {
-        // A complete JSON array is a valid frame but not a `PubSubItem`.
+        // A JSON array of scalars is a valid frame but not a response array.
         // Advancing past it must terminate the stream; the old `is_data`
         // path left the bytes in place and spun.
         let mock = tokio_test::io::Builder::new().read(br#"[1,2,3]"#).build();
@@ -794,7 +1155,7 @@ mod tests {
         let item = reader.next().await.expect("large frame should parse").unwrap();
         match item {
             PubSubItem::Response(resp) => assert_eq!(resp.id, 1.into()),
-            PubSubItem::Notification(_) => panic!("expected response"),
+            _ => panic!("expected response"),
         }
         let examined = reader.bytes_examined();
         assert!(

@@ -1,6 +1,7 @@
 use crate::{
+    batches::PendingBatches,
     handle::ConnectionHandle,
-    ix::PubSubInstruction,
+    ix::{Instant, PubSubInstruction},
     managers::{InFlight, RequestManager, SubscriptionManager},
     PubSubConnect, PubSubFrontend, RawSubscription,
 };
@@ -24,6 +25,10 @@ const MAX_RECONNECT_RETRY_INTERVAL: Duration = Duration::from_secs(30);
 const RESUBSCRIBE_PREFIX: &str = "resubscribe-";
 const UNSUBSCRIBE_PREFIX: &str = "unsubscribe-";
 
+fn is_reserved_request_id(id: &Id) -> bool {
+    matches!(id, Id::String(s) if s.starts_with(RESUBSCRIBE_PREFIX) || s.starts_with(UNSUBSCRIBE_PREFIX))
+}
+
 /// The service contains the backend handle, a subscription manager, and the
 /// configuration details required to reconnect.
 #[derive(Debug)]
@@ -42,6 +47,7 @@ pub(crate) struct PubSubService<T> {
 
     /// The request manager.
     pub(crate) in_flights: RequestManager,
+    batches: PendingBatches,
 }
 
 impl<T: PubSubConnect> PubSubService<T> {
@@ -49,6 +55,7 @@ impl<T: PubSubConnect> PubSubService<T> {
     pub(crate) async fn connect(connector: T) -> TransportResult<PubSubFrontend> {
         let handle = connector.connect().await?;
 
+        let wire_batches = handle.wire_batches;
         let (tx, reqs) = mpsc::unbounded_channel();
         let this = Self {
             handle,
@@ -56,9 +63,10 @@ impl<T: PubSubConnect> PubSubService<T> {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: Default::default(),
+            batches: Default::default(),
         };
         this.spawn();
-        Ok(PubSubFrontend::new(tx))
+        Ok(PubSubFrontend::new(tx).with_wire_batches(wire_batches))
     }
 
     /// Reconnect by dropping the backend and creating a new one.
@@ -138,8 +146,7 @@ impl<T: PubSubConnect> PubSubService<T> {
             return Ok(());
         }
         let id = in_flight.request.id();
-        if matches!(id, Id::String(s) if s.starts_with(RESUBSCRIBE_PREFIX) || s.starts_with(UNSUBSCRIBE_PREFIX))
-        {
+        if is_reserved_request_id(id) {
             let _ = in_flight
                 .tx
                 .send(Err(TransportErrorKind::custom_str("request id is reserved for pubsub")));
@@ -152,6 +159,12 @@ impl<T: PubSubConnect> PubSubService<T> {
             let _ = in_flight
                 .tx
                 .send(Err(TransportErrorKind::custom_str("request id is already in flight")));
+            return Ok(());
+        }
+        if self.batches.contains(id) {
+            let _ = in_flight.tx.send(Err(TransportErrorKind::custom_str(
+                "request ID is in use by a native batch",
+            )));
             return Ok(());
         }
         let brv = in_flight.request().serialized().to_owned();
@@ -196,6 +209,31 @@ impl<T: PubSubConnect> PubSubService<T> {
         trace!(?ix, "servicing instruction");
         match ix {
             PubSubInstruction::Request(in_flight) => self.service_request(in_flight),
+            PubSubInstruction::WireBatch(group, requests, reply, observation) => {
+                let dispatch_started = observation.as_ref().map(|_| Instant::now());
+                if !self.handle.wire_batches {
+                    let _ = reply.send(Err(TransportErrorKind::custom_str(
+                        "native batches are disabled on this connection",
+                    )));
+                    return Ok(());
+                }
+                if let Some(packet) = self.batches.prepare(group, requests, reply, |id| {
+                    is_reserved_request_id(id) || self.in_flights.contains(id)
+                }) {
+                    self.dispatch_request(packet)?;
+                    if let Some((observation, started)) = observation.zip(dispatch_started) {
+                        (observation.observe)(
+                            started.saturating_duration_since(observation.queued_at),
+                            started.elapsed(),
+                        );
+                    }
+                }
+                Ok(())
+            }
+            PubSubInstruction::CancelWireBatch(group) => {
+                self.batches.cancel(&group);
+                Ok(())
+            }
             PubSubInstruction::GetSub(alias, tx) => {
                 self.service_get_sub(alias, tx);
                 Ok(())
@@ -207,6 +245,15 @@ impl<T: PubSubConnect> PubSubService<T> {
     /// Handle an item from the backend.
     fn handle_item(&mut self, item: PubSubItem) -> TransportResult<()> {
         match item {
+            PubSubItem::Batch(replies) => {
+                self.batches.finish(replies);
+                Ok(())
+            }
+            PubSubItem::Response(resp)
+                if self.handle.wire_batches && self.batches.reject_single(&resp.id) =>
+            {
+                Ok(())
+            }
             PubSubItem::Response(resp) => match self.in_flights.handle_response(resp) {
                 Some((server_id, in_flight)) => self.handle_sub_response(in_flight, server_id),
                 None => Ok(()),
@@ -259,6 +306,8 @@ impl<T: PubSubConnect> PubSubService<T> {
     /// failures (auth/protocol violations, malformed handshake, etc.) do not
     /// burn the full retry budget.
     async fn reconnect_with_retries(&mut self) -> TransportResult<()> {
+        // Report a batch failure promptly and let its caller decide whether to retry it.
+        self.batches.disconnected();
         let mut retry_count = 0;
         let max_retries = self.handle.max_retries;
         let interval = self.handle.retry_interval;
@@ -525,6 +574,7 @@ mod tests {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: RequestManager::default(),
+            batches: Default::default(),
         };
 
         let cancelled = Request::new("eth_blockNumber", Id::Number(1), ()).serialize().unwrap();
@@ -575,6 +625,7 @@ mod tests {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: RequestManager::default(),
+            batches: Default::default(),
         };
         let request = Request::new("eth_blockNumber", Id::Number(1), ()).serialize().unwrap();
         let mut request = Box::pin(frontend.send(request));
@@ -603,6 +654,7 @@ mod tests {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: RequestManager::default(),
+            batches: Default::default(),
         };
         let request =
             Request::new("eth_subscribe", Id::Number(3), ["newHeads"]).serialize().unwrap();
@@ -638,6 +690,7 @@ mod tests {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: RequestManager::default(),
+            batches: Default::default(),
         };
         service.spawn();
 
@@ -681,6 +734,7 @@ mod tests {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: RequestManager::default(),
+            batches: Default::default(),
         };
         service.spawn();
 
@@ -721,6 +775,7 @@ mod tests {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: RequestManager::default(),
+            batches: Default::default(),
         };
         service.spawn();
 
@@ -750,6 +805,7 @@ mod tests {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: RequestManager::default(),
+            batches: Default::default(),
         };
         service.spawn();
 
@@ -776,6 +832,7 @@ mod tests {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: RequestManager::default(),
+            batches: Default::default(),
         };
         let request = Request::new("eth_blockNumber", Id::Number(1), ()).serialize().unwrap();
         let (tracked, tracked_response) = InFlight::new(request, 16);
@@ -814,6 +871,7 @@ mod tests {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: RequestManager::default(),
+            batches: Default::default(),
         };
         service.spawn();
 
@@ -852,6 +910,7 @@ mod tests {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: RequestManager::default(),
+            batches: Default::default(),
         };
 
         // Two holders subscribe with identical params and share one local id.
@@ -899,6 +958,7 @@ mod tests {
             reqs,
             subs: SubscriptionManager::default(),
             in_flights: RequestManager::default(),
+            batches: Default::default(),
         };
 
         // Subscribing again after a full teardown starts from a single holder.
