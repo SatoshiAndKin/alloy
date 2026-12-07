@@ -40,11 +40,15 @@ RPC request encoding, response decoding, and raw JSON forwarding on x86-64
 and AArch64. The default backend is `serde_json`. The
 `alloy_json_rpc::codec` module exposes the selected backend's raw value, error,
 and generic value types. Use those types with the codec functions to support
-both builds. Sonic uses its lazy JSON parser to capture raw values.
+both builds. Sonic uses its lazy JSON parser to capture raw values. Alloy's
+facade feature also enables Sonic for ABI files and `sol!`. Downstream projects
+that enable it need the Core patches from Alloy's workspace manifest in their
+root manifest.
 
 Enable `sonic-rs-avx512` to opt into Sonic's AVX-512 implementation through the
-same crates. It enables `sonic-rs`. Sonic selects its AVX-512 code when the build
-target enables AVX-512. For a binary you will run only on its build host, use
+same crates. This feature selects Sonic for RPC and works in downstream
+projects that use the released Alloy Core crates.
+Sonic selects its AVX-512 code when the build target enables AVX-512. For a binary you will run only on its build host, use
 `-C target-cpu=native` on a compatible x86-64 CPU. AArch64 keeps its native Sonic
 path.
 
