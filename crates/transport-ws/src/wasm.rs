@@ -1,6 +1,10 @@
 use super::{WsBackend, DEFAULT_KEEPALIVE};
 use alloy_pubsub::PubSubConnect;
-use alloy_transport::{codec::RawValue, utils::Spawnable, TransportErrorKind, TransportResult};
+use alloy_transport::{
+    codec::RawValue,
+    utils::{redact_url, Spawnable},
+    TransportErrorKind, TransportResult,
+};
 use futures::{
     sink::SinkExt,
     stream::{Fuse, StreamExt},
@@ -9,7 +13,7 @@ use std::time::Duration;
 use ws_stream_wasm::{WsErr, WsMessage, WsMeta, WsStream};
 
 /// Simple connection info for the websocket.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct WsConnect {
     /// The URL to connect to.
     url: String,
@@ -24,6 +28,21 @@ pub struct WsConnect {
     /// The interval between keepalive pings.
     /// Default is 10 seconds.
     keepalive_interval: Duration,
+    wire_batches: bool,
+}
+
+impl std::fmt::Debug for WsConnect {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("WsConnect");
+        match url::Url::parse(&self.url) {
+            Ok(url) => d.field("url", &redact_url(&url).as_str()),
+            Err(_) => d.field("url", &format_args!("<redacted>")),
+        };
+        d.field("max_retries", &self.max_retries)
+            .field("retry_interval", &self.retry_interval)
+            .field("keepalive_interval", &self.keepalive_interval)
+            .finish()
+    }
 }
 
 impl WsConnect {
@@ -34,6 +53,7 @@ impl WsConnect {
             max_retries: 10,
             retry_interval: Duration::from_secs(3),
             keepalive_interval: Duration::from_secs(DEFAULT_KEEPALIVE),
+            wire_batches: false,
         }
     }
 
@@ -61,6 +81,12 @@ impl WsConnect {
         self
     }
 
+    /// Allow the pubsub frontend to send native request arrays on this connection.
+    pub const fn with_wire_batches(mut self, enabled: bool) -> Self {
+        self.wire_batches = enabled;
+        self
+    }
+
     /// Get the URL string of the connection.
     pub fn url(&self) -> &str {
         &self.url
@@ -81,7 +107,10 @@ impl PubSubConnect for WsConnect {
 
         backend.spawn();
 
-        Ok(handle.with_max_retries(self.max_retries).with_retry_interval(self.retry_interval))
+        Ok(handle
+            .with_max_retries(self.max_retries)
+            .with_retry_interval(self.retry_interval)
+            .with_wire_batches(self.wire_batches))
     }
 }
 

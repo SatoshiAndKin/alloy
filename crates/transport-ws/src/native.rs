@@ -1,7 +1,9 @@
 use crate::{WsBackend, DEFAULT_KEEPALIVE};
 use alloy_pubsub::PubSubConnect;
 use alloy_transport::{
-    codec::RawValue, utils::Spawnable, Authorization, TransportErrorKind, TransportResult,
+    codec::RawValue,
+    utils::{redact_url, Spawnable},
+    Authorization, TransportErrorKind, TransportResult,
 };
 use futures::{SinkExt, StreamExt};
 use std::time::Duration;
@@ -16,7 +18,7 @@ type TungsteniteStream = WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 pub use tokio_tungstenite::tungstenite::protocol::WebSocketConfig;
 
 /// Simple connection details for a websocket connection.
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub struct WsConnect {
     /// The URL to connect to.
     url: String,
@@ -35,6 +37,23 @@ pub struct WsConnect {
     /// The interval between keepalive pings.
     /// Default is 10 seconds.
     keepalive_interval: Duration,
+    wire_batches: bool,
+}
+
+impl std::fmt::Debug for WsConnect {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut d = f.debug_struct("WsConnect");
+        match url::Url::parse(&self.url) {
+            Ok(url) => d.field("url", &redact_url(&url).as_str()),
+            Err(_) => d.field("url", &format_args!("<redacted>")),
+        };
+        d.field("auth", &self.auth)
+            .field("config", &self.config)
+            .field("max_retries", &self.max_retries)
+            .field("retry_interval", &self.retry_interval)
+            .field("keepalive_interval", &self.keepalive_interval)
+            .finish()
+    }
 }
 
 impl WsConnect {
@@ -53,6 +72,7 @@ impl WsConnect {
             max_retries: 10,
             retry_interval: Duration::from_secs(3),
             keepalive_interval: Duration::from_secs(DEFAULT_KEEPALIVE),
+            wire_batches: false,
         }
     }
 
@@ -118,6 +138,12 @@ impl WsConnect {
         self.keepalive_interval = keepalive_interval;
         self
     }
+
+    /// Allow the pubsub frontend to send native request arrays on this connection.
+    pub const fn with_wire_batches(mut self, enabled: bool) -> Self {
+        self.wire_batches = enabled;
+        self
+    }
 }
 
 impl IntoClientRequest for WsConnect {
@@ -154,7 +180,10 @@ impl PubSubConnect for WsConnect {
 
         backend.spawn();
 
-        Ok(handle.with_max_retries(self.max_retries).with_retry_interval(self.retry_interval))
+        Ok(handle
+            .with_max_retries(self.max_retries)
+            .with_retry_interval(self.retry_interval)
+            .with_wire_batches(self.wire_batches))
     }
 }
 
@@ -316,5 +345,15 @@ mod tests {
         let ws =
             WsConnect::new("wss://user:pass@example.com").with_auth(Authorization::bearer("tok"));
         assert_eq!(ws.auth(), Some(&Authorization::bearer("tok")));
+    }
+
+    #[test]
+    fn debug_redacts_url_credentials() {
+        let debug = format!("{:?}", WsConnect::new("wss://user:pass@example.com/rpc"));
+        assert!(debug.starts_with(
+            r#"WsConnect { url: "wss://redacted:redacted@example.com/rpc", auth: Some(Basic(<redacted>))"#
+        ), "{debug}");
+        let debug = format!("{:?}", WsConnect::new("wss://user:pass@[bad"));
+        assert!(debug.starts_with("WsConnect { url: <redacted>, auth: None"), "{debug}");
     }
 }
