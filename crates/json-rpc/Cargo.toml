@@ -32,6 +32,7 @@ http.workspace = true
 
 [features]
 sonic-rs = ["dep:sonic-rs"]
+sonic-rs-avx512 = ["sonic-rs", "sonic-rs/avx512"]
 
 [target.'cfg(any(target_arch = "aarch64", target_arch = "x86_64"))'.dependencies]
 sonic-rs = { workspace = true, optional = true }

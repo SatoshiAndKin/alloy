@@ -64,6 +64,7 @@ tokio = { workspace = true, features = ["macros", "rt", "net", "io-util"] }
 
 [features]
 sonic-rs = ["alloy-json-rpc/sonic-rs", "alloy-pubsub?/sonic-rs"]
+sonic-rs-avx512 = ["sonic-rs", "alloy-json-rpc/sonic-rs-avx512"]
 default = ["reqwest"]
 reqwest = ["dep:url", "dep:reqwest", "alloy-transport-http/reqwest"]
 hyper = ["dep:url", "alloy-transport-http/hyper"]

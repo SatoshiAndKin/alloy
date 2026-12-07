@@ -106,6 +106,7 @@ tokio-tungstenite.workspace = true
 
 [features]
 sonic-rs = ["alloy-rpc-client/sonic-rs"]
+sonic-rs-avx512 = ["sonic-rs", "alloy-rpc-client/sonic-rs-avx512"]
 default = ["reqwest", "reqwest-default-tls"]
 # ERC-3668 CCIP Read client. Pair with `ccip-read-http` for the default HTTP gateway, or
 # supply a custom `CcipReadGateway`.

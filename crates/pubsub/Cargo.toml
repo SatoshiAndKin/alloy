@@ -45,3 +45,4 @@ tokio = { workspace = true, features = ["macros", "test-util"] }
 
 [features]
 sonic-rs = ["alloy-json-rpc/sonic-rs"]
+sonic-rs-avx512 = ["sonic-rs", "alloy-json-rpc/sonic-rs-avx512"]

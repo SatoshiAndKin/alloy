@@ -42,6 +42,12 @@ and AArch64. The default backend is `serde_json`. The
 and generic value types. Use those types with the codec functions to support
 both builds. Sonic uses its lazy JSON parser to capture raw values.
 
+Enable `sonic-rs-avx512` to opt into Sonic's AVX-512 implementation through the
+same crates. It enables `sonic-rs`. Sonic selects its AVX-512 code when the build
+target enables AVX-512. For a binary you will run only on its build host, use
+`-C target-cpu=native` on a compatible x86-64 CPU. AArch64 keeps its native Sonic
+path.
+
 Reqwest sends and receives bytes through the selected codec. Alloy does not
 enable Reqwest's `json` feature. Other packages can enable that Cargo feature
 when they share the same Reqwest version.
