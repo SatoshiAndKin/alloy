@@ -653,7 +653,7 @@ mod provider {
         fn revert(data: &Bytes) -> ErrorPayload {
             ErrorPayload::internal_error_with_message_and_obj(
                 "execution reverted".into(),
-                serde_json::value::to_raw_value(data).unwrap(),
+                alloy_json_rpc::codec::to_raw_value(data).unwrap(),
             )
         }
 
