@@ -42,3 +42,6 @@ wasmtimer.workspace = true
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "test-util"] }
+
+[features]
+sonic-rs = ["alloy-json-rpc/sonic-rs"]

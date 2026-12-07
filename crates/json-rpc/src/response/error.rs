@@ -4,10 +4,7 @@ use serde::{
     de::{DeserializeOwned, MapAccess, Visitor},
     Deserialize, Deserializer, Serialize,
 };
-use serde_json::{
-    value::{to_raw_value, RawValue},
-    Value,
-};
+use serde_json::{value::RawValue, Value};
 use std::{
     borrow::{Borrow, Cow},
     fmt,
@@ -175,7 +172,7 @@ where
             code: self.code,
             message: self.message.clone(),
             data: match self.data.as_ref() {
-                Some(data) => Some(to_raw_value(data)?),
+                Some(data) => Some(crate::codec::to_raw_value(data)?),
                 None => None,
             },
         })
@@ -340,7 +337,7 @@ where
     /// - `Some(Ok(data))` if the error has a `data` field that can be deserialized.
     /// - `Some(Err(err))` if the error has a `data` field that can't be deserialized.
     pub fn try_data_as<T: Deserialize<'a>>(&'a self) -> Option<serde_json::Result<T>> {
-        self.data.as_ref().map(|data| serde_json::from_str(data.borrow().get()))
+        self.data.as_ref().map(|data| crate::codec::from_str(data.borrow().get()))
     }
 
     /// Attempt to deserialize the data field.

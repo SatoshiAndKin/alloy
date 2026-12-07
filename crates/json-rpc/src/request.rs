@@ -162,12 +162,12 @@ where
     ///
     /// If serialization of the params fails.
     pub fn box_params(self) -> PartiallySerializedRequest {
-        Request { meta: self.meta, params: serde_json::value::to_raw_value(&self.params).unwrap() }
+        Request { meta: self.meta, params: crate::codec::to_raw_value(&self.params).unwrap() }
     }
 
     /// Serialize the request, including the request parameters.
     pub fn serialize(self) -> serde_json::Result<SerializedRequest> {
-        let request = serde_json::value::to_raw_value(&self)?;
+        let request = crate::codec::to_raw_value(&self)?;
         Ok(SerializedRequest { meta: self.meta, request })
     }
 }
@@ -196,7 +196,7 @@ where
     /// - `Ok(T)` if the params can be deserialized as `T`
     /// - `Err(e)` if the params cannot be deserialized as `T`
     pub fn try_params_as<T: DeserializeOwned>(&self) -> serde_json::Result<T> {
-        serde_json::from_str(self.params.as_ref().get())
+        crate::codec::from_str(self.params.as_ref().get())
     }
 
     /// Attempt to deserialize the params, borrowing from the params
@@ -205,7 +205,7 @@ where
     /// - `Ok(T)` if the params can be deserialized as `T`
     /// - `Err(e)` if the params cannot be deserialized as `T`
     pub fn try_borrow_params_as<T: Deserialize<'a>>(&'a self) -> serde_json::Result<T> {
-        serde_json::from_str(self.params.as_ref().get())
+        crate::codec::from_str(self.params.as_ref().get())
     }
 }
 

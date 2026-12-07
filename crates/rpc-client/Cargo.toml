@@ -64,6 +64,7 @@ http.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "net", "io-util"] }
 
 [features]
+sonic-rs = ["alloy-json-rpc/sonic-rs", "alloy-pubsub?/sonic-rs"]
 default = ["reqwest"]
 reqwest = ["dep:url", "dep:reqwest", "alloy-transport-http/reqwest"]
 hyper = ["dep:url", "alloy-transport-http/hyper"]

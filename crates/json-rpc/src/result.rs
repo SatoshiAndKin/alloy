@@ -78,7 +78,7 @@ where
 
 /// Deserializes `json` into `T`, tracing the attempt.
 ///
-/// Only [`serde_json::from_str`] depends on `T`; the tracing is delegated to non-generic helpers.
+/// Only the JSON decoder depends on `T`; the tracing is delegated to non-generic helpers.
 fn deserialize_str<T, E, ErrResp>(json: &str) -> RpcResult<T, E, ErrResp>
 where
     T: RpcRecv,
@@ -86,7 +86,7 @@ where
 {
     let _guard = deserialize_span(std::any::type_name::<T>());
     trace_json(json);
-    match serde_json::from_str(json) {
+    match crate::codec::from_str(json) {
         Ok(response) => {
             trace_deserialized(&response);
             Ok(response)

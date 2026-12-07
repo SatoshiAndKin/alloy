@@ -80,6 +80,9 @@ extern crate tracing;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::fmt::Debug;
 
+#[doc(hidden)]
+pub mod codec;
+
 mod common;
 pub use common::Id;
 

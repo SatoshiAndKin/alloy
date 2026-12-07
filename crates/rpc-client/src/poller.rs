@@ -311,7 +311,7 @@ impl<Resp> PollerStream<Resp> {
         let span = debug_span!("poller", method = %builder.method);
 
         // Serialize params once
-        let params = serde_json::value::to_raw_value(&builder.params).unwrap_or_else(|err| {
+        let params = alloy_json_rpc::codec::to_raw_value(&builder.params).unwrap_or_else(|err| {
             error!(%err, "failed to serialize params during initialization");
             // Fall back to empty params; subsequent polls may fail at the server according to
             // the configured poll interval.

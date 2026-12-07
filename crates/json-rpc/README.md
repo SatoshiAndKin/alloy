@@ -32,6 +32,16 @@ them. The client-oriented [`RpcRecv`] trait requires owned response types.
 Most applications should use [`alloy-rpc-client`] or [`alloy-provider`]
 instead of constructing these protocol types directly.
 
+## Optional JSON backend
+
+Enable the `sonic-rs` Cargo feature on `alloy`, `alloy-provider`,
+`alloy-rpc-client`, `alloy-pubsub`, or `alloy-json-rpc` to use Sonic for
+typed RPC request encoding and result and subscription decoding on x86-64 and
+AArch64. The default backend is `serde_json`. Alloy keeps its public
+`serde_json::RawValue` and error types. Transport framing, raw response
+envelopes, and payloads that need `serde_json`-specific Serde support use
+`serde_json`.
+
 [`alloy-provider`]: https://docs.rs/alloy-provider/
 [`alloy-rpc-client`]: https://docs.rs/alloy-rpc-client/
 [`BorrowedResponse`]: https://docs.rs/alloy-json-rpc/latest/alloy_json_rpc/type.BorrowedResponse.html

@@ -105,7 +105,7 @@ pub enum SubscriptionItem<T> {
 
 impl<T: DeserializeOwned> From<Box<RawValue>> for SubscriptionItem<T> {
     fn from(value: Box<RawValue>) -> Self {
-        serde_json::from_str(value.get()).map_or_else(
+        alloy_json_rpc::codec::from_str(value.get()).map_or_else(
             |_| {
                 trace!(value = value.get(), "Received unexpected value in subscription.");
                 Self::Other(value)
@@ -317,7 +317,7 @@ impl<T: DeserializeOwned> Subscription<T> {
     pub fn blocking_recv_result(
         &mut self,
     ) -> Result<Result<T, serde_json::Error>, broadcast::error::RecvError> {
-        self.inner.blocking_recv().map(|value| serde_json::from_str(value.get()))
+        self.inner.blocking_recv().map(|value| alloy_json_rpc::codec::from_str(value.get()))
     }
 
     /// Wrapper for [`recv`]. Await an item from the channel, deserializing the
@@ -327,7 +327,7 @@ impl<T: DeserializeOwned> Subscription<T> {
     pub async fn recv_result(
         &mut self,
     ) -> Result<Result<T, serde_json::Error>, broadcast::error::RecvError> {
-        self.inner.recv().await.map(|value| serde_json::from_str(value.get()))
+        self.inner.recv().await.map(|value| alloy_json_rpc::codec::from_str(value.get()))
     }
 
     /// Wrapper for [`try_recv`]. Attempt to receive a message from the channel
@@ -337,7 +337,7 @@ impl<T: DeserializeOwned> Subscription<T> {
     pub fn try_recv_result(
         &mut self,
     ) -> Result<Result<T, serde_json::Error>, broadcast::error::TryRecvError> {
-        self.inner.try_recv().map(|value| serde_json::from_str(value.get()))
+        self.inner.try_recv().map(|value| alloy_json_rpc::codec::from_str(value.get()))
     }
 }
 
@@ -419,7 +419,7 @@ impl<T: DeserializeOwned> Stream for SubscriptionStream<T> {
             let Some(value) = ready!(poll_next_notification(&this.id, &mut this.inner, cx)) else {
                 return task::Poll::Ready(None);
             };
-            match serde_json::from_str(value.get()) {
+            match alloy_json_rpc::codec::from_str(value.get()) {
                 Ok(item) => return task::Poll::Ready(Some(item)),
                 Err(err) => {
                     debug!(value = ?value.get(), %err, %self.id, "failed deserializing subscription item");
@@ -456,6 +456,6 @@ impl<T: DeserializeOwned> Stream for SubResultStream<T> {
     ) -> task::Poll<Option<Self::Item>> {
         let this = self.get_mut();
         poll_next_notification(&this.id, &mut this.inner, cx)
-            .map(|value| value.map(|value| serde_json::from_str(value.get())))
+            .map(|value| value.map(|value| alloy_json_rpc::codec::from_str(value.get())))
     }
 }

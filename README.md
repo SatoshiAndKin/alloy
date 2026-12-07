@@ -65,6 +65,11 @@ cargo add alloy --features "full,node-bindings"
 If you depend on `alloy-provider` directly instead of the `alloy` meta-crate, enable the
 `anvil-node` feature there.
 
+## Optional JSON backend
+
+Add `sonic-rs` to your Alloy dependency's Cargo features to use Sonic on x86-64
+and AArch64. See the [JSON-RPC backend details](crates/json-rpc/README.md#optional-json-backend).
+
 ## Examples
 
 ### Connecting to a Provider
