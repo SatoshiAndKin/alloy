@@ -231,7 +231,8 @@ mod tests {
 
     #[test]
     fn forwards_the_parsed_simulation_fields() {
-        let input = r#"{"$serde_json::private::RawValue":"metadata","blockStateCalls":[{"calls":[]}],"validation":true}"#;
+        let input =
+            r#"{"requestMetadata":"metadata","blockStateCalls":[{"calls":[]}],"validation":true}"#;
         let wrapped: RawSimulatePayload = serde_json::from_str(input).unwrap();
         assert_eq!(serde_json::to_string(&wrapped).unwrap(), input);
 
