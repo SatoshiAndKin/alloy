@@ -52,6 +52,7 @@ impl PendingBatches {
             )));
             return None;
         }
+        drop(ids);
         let ids = requests.iter().map(|req| req.id().clone()).collect::<Vec<_>>();
         match RequestPacket::Batch(requests).serialize() {
             Ok(packet) => {
