@@ -97,10 +97,11 @@ pub struct StateGasTrace {
 mod tests {
     use super::*;
     use crate::geth::{CallFrame, DefaultFrame, GethDebugTracingOptions, GethTrace, StructLog};
+    use sonic_rs::JsonValueTrait as _;
 
     #[test]
     fn test_state_gas_trace_serde() {
-        let trace: StateGasTrace = serde_json::from_str(
+        let trace: StateGasTrace = sonic_rs::from_str(
             r#"{
                 "gasUsed": "0x5208",
                 "executionGasUsed": "0x5208",
@@ -115,8 +116,8 @@ mod tests {
         assert_eq!(trace.state_gas_used, 0);
         assert_eq!(trace.gas_refund, 0);
         assert_eq!(
-            serde_json::to_value(&trace).unwrap(),
-            serde_json::json!({
+            sonic_rs::to_value(&trace).unwrap(),
+            sonic_rs::json!({
                 "gasUsed": "0x5208",
                 "executionGasUsed": "0x5208",
                 "stateGasUsed": "0x0",
@@ -127,7 +128,7 @@ mod tests {
 
     #[test]
     fn test_state_gas_trace_response_and_options() {
-        let trace: GethTrace = serde_json::from_str(
+        let trace: GethTrace = sonic_rs::from_str(
             r#"{
                 "gasUsed": "0x5208",
                 "executionGasUsed": "0x5208",
@@ -146,21 +147,21 @@ mod tests {
     #[test]
     fn execution_gas_field_names() {
         for name in ["executionGasUsed", "regularGasUsed"] {
-            let summary = serde_json::json!({
+            let summary = sonic_rs::json!({
                 "gasUsed": "0x5208",
                 name: "0x5208",
                 "stateGasUsed": "0x0",
                 "gasRefund": "0x0"
             });
-            let trace: StateGasTrace = serde_json::from_value(summary.clone()).unwrap();
+            let trace: StateGasTrace = sonic_rs::from_value(&summary.clone()).unwrap();
             assert_eq!(trace.execution_gas_used, 21_000);
-            let wrapped: GethTrace = serde_json::from_value(summary).unwrap();
+            let wrapped: GethTrace = sonic_rs::from_value(&summary).unwrap();
             assert_eq!(wrapped.try_into_state_gas_trace().unwrap().execution_gas_used, 21_000);
-            let encoded = serde_json::to_value(trace).unwrap();
+            let encoded = sonic_rs::to_value(&trace).unwrap();
             assert_eq!(encoded["executionGasUsed"], "0x5208");
             assert!(encoded.get("regularGasUsed").is_none());
 
-            let call: CallFrame = serde_json::from_value(serde_json::json!({
+            let call: CallFrame = sonic_rs::from_value(&sonic_rs::json!({
                 "type": "CALL",
                 "from": "0x0000000000000000000000000000000000000000",
                 "input": "0x",
@@ -168,13 +169,13 @@ mod tests {
             }))
             .unwrap();
             assert_eq!(call.execution_gas_used, Some(alloy_primitives::U256::from(21_000)));
-            let encoded = serde_json::to_value(call).unwrap();
+            let encoded = sonic_rs::to_value(&call).unwrap();
             assert_eq!(encoded["executionGasUsed"], "0x5208");
             assert!(encoded.get("regularGasUsed").is_none());
 
             // The opcode tracer proposal uses JSON integers; accept quantities as well.
-            for value in [serde_json::json!(21_000), serde_json::json!("0x5208")] {
-                let frame: DefaultFrame = serde_json::from_value(serde_json::json!({
+            for value in [sonic_rs::json!(21_000), sonic_rs::json!("0x5208")] {
+                let frame: DefaultFrame = sonic_rs::from_value(&sonic_rs::json!({
                     "failed": false,
                     "gas": 21_000,
                     "returnValue": "0x",
@@ -183,7 +184,7 @@ mod tests {
                 }))
                 .unwrap();
                 assert_eq!(frame.execution_gas_used, Some(21_000));
-                let encoded = serde_json::to_value(frame).unwrap();
+                let encoded = sonic_rs::to_value(&frame).unwrap();
                 assert_eq!(encoded["executionGasUsed"], "0x5208");
                 assert!(encoded.get("regularGasUsed").is_none());
             }
@@ -192,7 +193,7 @@ mod tests {
 
     #[test]
     fn test_signed_state_gas_cost() {
-        let log: StructLog = serde_json::from_str(
+        let log: StructLog = sonic_rs::from_str(
             r#"{
                 "pc": 0,
                 "op": "CREATE",
@@ -207,6 +208,6 @@ mod tests {
 
         assert_eq!(log.state_gas_cost, Some(-5));
         assert_eq!(log.state_gas_reservoir, Some(90));
-        assert_eq!(serde_json::to_value(&log).unwrap()["stateGasCost"], -5);
+        assert_eq!(sonic_rs::to_value(&log).unwrap()["stateGasCost"], -5);
     }
 }

@@ -372,37 +372,37 @@ mod tests {
         opts.tracing_options.tracer =
             Some(GethDebugTracerType::BuiltInTracer(GethDebugBuiltInTracerType::PreStateTracer));
         opts.tracing_options.tracer_config =
-            serde_json::to_value(PreStateConfig { diff_mode: Some(true), ..Default::default() })
+            sonic_rs::to_value(&PreStateConfig { diff_mode: Some(true), ..Default::default() })
                 .unwrap()
                 .into();
 
         assert_eq!(
-            serde_json::to_string(&opts).unwrap(),
+            sonic_rs::to_string(&opts).unwrap(),
             r#"{"disableStorage":false,"tracer":"prestateTracer","tracerConfig":{"diffMode":true}}"#
         );
     }
 
     #[test]
     fn test_pre_state_config_include_empty() {
-        let config: PreStateConfig = serde_json::from_str(r#"{"includeEmpty":true}"#).unwrap();
+        let config: PreStateConfig = sonic_rs::from_str(r#"{"includeEmpty":true}"#).unwrap();
         assert_eq!(config.include_empty, Some(true));
         assert!(config.include_empty());
-        assert_eq!(serde_json::to_string(&config).unwrap(), r#"{"includeEmpty":true}"#);
+        assert_eq!(sonic_rs::to_string(&config).unwrap(), r#"{"includeEmpty":true}"#);
 
-        let config: PreStateConfig = serde_json::from_str("{}").unwrap();
+        let config: PreStateConfig = sonic_rs::from_str("{}").unwrap();
         assert!(!config.include_empty());
-        assert_eq!(serde_json::to_string(&config).unwrap(), "{}");
+        assert_eq!(sonic_rs::to_string(&config).unwrap(), "{}");
     }
 
     #[test]
     fn test_deserialize_pre_state_trace() {
-        let trace: PreStateFrame = serde_json::from_str(DEFAULT).unwrap();
+        let trace: PreStateFrame = sonic_rs::from_str(DEFAULT).unwrap();
         match trace {
             PreStateFrame::Default(PreStateMode(_)) => {}
             _ => unreachable!(),
         }
-        let _trace: PreStateFrame = serde_json::from_str(LEGACY).unwrap();
-        let trace: PreStateFrame = serde_json::from_str(DIFF_MODE).unwrap();
+        let _trace: PreStateFrame = sonic_rs::from_str(LEGACY).unwrap();
+        let trace: PreStateFrame = sonic_rs::from_str(DIFF_MODE).unwrap();
         match trace {
             PreStateFrame::Diff(DiffMode { pre: _pre, post: _post }) => {}
             _ => unreachable!(),
@@ -435,7 +435,7 @@ mod tests {
   }
 }
 "#;
-        let pre_state: PreStateFrame = serde_json::from_str(s).unwrap();
+        let pre_state: PreStateFrame = sonic_rs::from_str(s).unwrap();
         assert!(pre_state.is_default());
     }
     #[test]
@@ -454,7 +454,7 @@ mod tests {
   }
 }
 "#;
-        let pre_state: PreStateFrame = serde_json::from_str(s).unwrap();
+        let pre_state: PreStateFrame = sonic_rs::from_str(s).unwrap();
         assert!(pre_state.is_diff());
     }
 
@@ -474,7 +474,7 @@ mod tests {
   }
 }
 "#;
-        let diff: DiffMode = serde_json::from_str(s).unwrap();
+        let diff: DiffMode = sonic_rs::from_str(s).unwrap();
         let mut diff_changed = diff.clone();
         diff_changed.retain_changed();
         // different entries
@@ -496,18 +496,18 @@ mod tests {
     "nonce": 1
   }
 }"#;
-        let pre_state: PreStateMode = serde_json::from_str(s).unwrap();
+        let pre_state: PreStateMode = sonic_rs::from_str(s).unwrap();
         let account = &pre_state.0[&address!("35a9f94af726f07b5162df7e828cc9dc8439e7d0")];
         assert_eq!(
             account.code_hash,
             Some(b256!("0ecf8ee1ad68dbe1b5ba4bd9ac6a8fc95f17e0dd4b2dd8e0e1b4a1d7b2e3c4f5"))
         );
-        let value = serde_json::to_value(&pre_state).unwrap();
-        assert_eq!(value, serde_json::from_str::<serde_json::Value>(s).unwrap());
+        let value = sonic_rs::to_value(&pre_state).unwrap();
+        assert_eq!(value, sonic_rs::from_str::<sonic_rs::Value>(s).unwrap());
 
         // Accounts without a code hash keep serializing without the field.
         let eoa = AccountState::from_account_info(1, U256::ZERO, None);
-        assert_eq!(serde_json::to_string(&eoa).unwrap(), r#"{"balance":"0x0","nonce":1}"#);
+        assert_eq!(sonic_rs::to_string(&eoa).unwrap(), r#"{"balance":"0x0","nonce":1}"#);
     }
 
     #[test]
@@ -526,9 +526,9 @@ mod tests {
             post.remove_matching_account_info(&pre);
             assert_eq!(post.code_hash, Some(hash));
 
-            let value = serde_json::to_value(&post).unwrap();
-            assert_eq!(value, serde_json::json!({ "codeHash": hash }));
-            assert_eq!(serde_json::from_value::<AccountState>(value).unwrap(), post);
+            let value = sonic_rs::to_value(&post).unwrap();
+            assert_eq!(value, sonic_rs::json!({ "codeHash": hash }));
+            assert_eq!(sonic_rs::from_value::<AccountState>(&value).unwrap(), post);
         }
     }
 
@@ -551,16 +551,16 @@ mod tests {
     #[test]
     fn extension_round_trips_as_extension() {
         let s = r#"{"balance":"0x0","code":"0xef","nonce":1,"extension":"0x00aa"}"#;
-        let account: AccountState = serde_json::from_str(s).unwrap();
+        let account: AccountState = sonic_rs::from_str(s).unwrap();
         let extension = alloy_trie::AccountExtension::copy_from_slice(&[0x00, 0xaa]);
         assert_eq!(account.extension, Some(extension.clone()));
-        assert_eq!(serde_json::to_string(&account).unwrap(), s);
+        assert_eq!(sonic_rs::to_string(&account).unwrap(), s);
         assert_eq!(AccountState::default().with_extension(extension).extension, account.extension);
 
         // Accounts without an extension keep serializing without the field.
         let eoa = AccountState::from_account_info(1, U256::ZERO, None);
         assert_eq!(eoa.extension, None);
-        assert_eq!(serde_json::to_string(&eoa).unwrap(), r#"{"balance":"0x0","nonce":1}"#);
+        assert_eq!(sonic_rs::to_string(&eoa).unwrap(), r#"{"balance":"0x0","nonce":1}"#);
     }
 
     #[cfg(feature = "account-ext")]
@@ -580,9 +580,9 @@ mod tests {
         let mut cleared =
             AccountState::default().with_extension(alloy_trie::AccountExtension::new());
         cleared.remove_matching_account_info(&pre);
-        let value = serde_json::to_value(&cleared).unwrap();
-        assert_eq!(value, serde_json::json!({ "extension": "0x" }));
-        assert_eq!(serde_json::from_value::<AccountState>(value).unwrap(), cleared);
+        let value = sonic_rs::to_value(&cleared).unwrap();
+        assert_eq!(value, sonic_rs::json!({ "extension": "0x" }));
+        assert_eq!(sonic_rs::from_value::<AccountState>(&value).unwrap(), cleared);
     }
 
     #[cfg(feature = "account-ext")]
@@ -611,6 +611,6 @@ mod tests {
             .with_extension(alloy_trie::AccountExtension::new());
 
         post.remove_matching_account_info(&pre);
-        assert_eq!(serde_json::to_value(post).unwrap(), serde_json::json!({ "nonce": 2 }));
+        assert_eq!(sonic_rs::to_value(&post).unwrap(), sonic_rs::json!({ "nonce": 2 }));
     }
 }

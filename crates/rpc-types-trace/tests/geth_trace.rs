@@ -63,16 +63,16 @@ fn top_level_variants() {
     ];
 
     for (json, expected) in cases {
-        let trace: GethTrace = serde_json::from_str(json).unwrap();
+        let trace: GethTrace = sonic_rs::from_str(json).unwrap();
         assert_eq!(variant(&trace), expected, "{json}");
     }
 }
 
 #[test]
 fn noop_tracer_response_converts_to_noop_frame() {
-    let trace: GethTrace = serde_json::from_str(EMPTY).unwrap();
+    let trace: GethTrace = sonic_rs::from_str(EMPTY).unwrap();
     assert_eq!(trace.try_into_noop_frame().unwrap(), NoopFrame::default());
 
-    let trace: GethTrace = serde_json::from_str(FOUR_BYTE).unwrap();
+    let trace: GethTrace = sonic_rs::from_str(FOUR_BYTE).unwrap();
     assert!(trace.try_into_noop_frame().is_err());
 }

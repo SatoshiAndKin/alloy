@@ -445,22 +445,22 @@ mod tests {
         opts.tracing_options.tracer =
             Some(GethDebugTracerType::BuiltInTracer(GethDebugBuiltInTracerType::CallTracer));
         opts.tracing_options.tracer_config =
-            serde_json::to_value(CallConfig { only_top_call: Some(true), with_log: Some(true) })
+            sonic_rs::to_value(&CallConfig { only_top_call: Some(true), with_log: Some(true) })
                 .unwrap()
                 .into();
 
         assert_eq!(
-            serde_json::to_string(&opts).unwrap(),
-            r#"{"disableStorage":false,"tracer":"callTracer","tracerConfig":{"onlyTopCall":true,"withLog":true}}"#
+            sonic_rs::from_str::<sonic_rs::Value>(&sonic_rs::to_string(&opts).unwrap()).unwrap(),
+            sonic_rs::from_str::<sonic_rs::Value>(r#"{"disableStorage":false,"tracer":"callTracer","tracerConfig":{"onlyTopCall":true,"withLog":true}}"#).unwrap(),
         );
     }
 
     #[test]
     fn test_deserialize_call_trace() {
-        let _trace: CallFrame = serde_json::from_str(DEFAULT).unwrap();
-        let _trace: CallFrame = serde_json::from_str(LEGACY).unwrap();
-        let _trace: CallFrame = serde_json::from_str(ONLY_TOP_CALL).unwrap();
-        let _trace: CallFrame = serde_json::from_str(WITH_LOG).unwrap();
+        let _trace: CallFrame = sonic_rs::from_str(DEFAULT).unwrap();
+        let _trace: CallFrame = sonic_rs::from_str(LEGACY).unwrap();
+        let _trace: CallFrame = sonic_rs::from_str(ONLY_TOP_CALL).unwrap();
+        let _trace: CallFrame = sonic_rs::from_str(WITH_LOG).unwrap();
     }
 
     #[test]
@@ -474,13 +474,13 @@ mod tests {
             "index": 10
         }"#;
 
-        let log_frame: CallLogFrame = serde_json::from_str(json).unwrap();
+        let log_frame: CallLogFrame = sonic_rs::from_str(json).unwrap();
         assert_eq!(log_frame.position, Some(5));
         assert_eq!(log_frame.index, Some(10));
 
         // Test serialization back to JSON with quantity format
-        let serialized = serde_json::to_string(&log_frame).unwrap();
-        let deserialized: CallLogFrame = serde_json::from_str(&serialized).unwrap();
+        let serialized = sonic_rs::to_string(&log_frame).unwrap();
+        let deserialized: CallLogFrame = sonic_rs::from_str(&serialized).unwrap();
         assert_eq!(log_frame, deserialized);
 
         // Test with hex values as well
@@ -492,7 +492,7 @@ mod tests {
             "index": "0xa"
         }"#;
 
-        let log_frame_hex: CallLogFrame = serde_json::from_str(json_hex).unwrap();
+        let log_frame_hex: CallLogFrame = sonic_rs::from_str(json_hex).unwrap();
         assert_eq!(log_frame_hex.position, Some(5));
         assert_eq!(log_frame_hex.index, Some(10));
         assert_eq!(log_frame, log_frame_hex);

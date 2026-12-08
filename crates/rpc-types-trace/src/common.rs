@@ -164,27 +164,27 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use sonic_rs::json;
 
-    type Result = TraceResult<serde_json::Value, String>;
+    type Result = TraceResult<sonic_rs::Value, String>;
 
     #[test]
     fn deserialize_trace_result() {
         let hash = TxHash::repeat_byte(1);
         let value = json!({"txHash": hash, "result": {"a": 1}, "extra": [1, 2]});
         let expected = Result::new_success(json!({"a": 1}), Some(hash));
-        assert_eq!(serde_json::from_value::<Result>(value.clone()).unwrap(), expected);
-        assert_eq!(serde_json::from_str::<Result>(&value.to_string()).unwrap(), expected);
+        assert_eq!(sonic_rs::from_value::<Result>(&value.clone()).unwrap(), expected);
+        assert_eq!(sonic_rs::from_str::<Result>(&value.to_string()).unwrap(), expected);
 
         let null_error = r#"{"result": 1, "error": null}"#;
         assert_eq!(
-            serde_json::from_str::<Result>(null_error).unwrap(),
+            sonic_rs::from_str::<Result>(null_error).unwrap(),
             Result::new_success(json!(1), None)
         );
 
         let escaped = r#"{"\u0065rror": "boom"}"#;
         assert_eq!(
-            serde_json::from_str::<Result>(escaped).unwrap(),
+            sonic_rs::from_str::<Result>(escaped).unwrap(),
             Result::new_error("boom".to_string(), None)
         );
     }
@@ -192,16 +192,13 @@ mod tests {
     #[test]
     fn deserialize_nullable_error() {
         let result = TraceResult::<u64, Option<String>>::new_error(None, None);
-        let json = serde_json::to_string(&result).unwrap();
-        assert_eq!(
-            serde_json::from_str::<TraceResult<u64, Option<String>>>(&json).unwrap(),
-            result
-        );
+        let json = sonic_rs::to_string(&result).unwrap();
+        assert_eq!(sonic_rs::from_str::<TraceResult<u64, Option<String>>>(&json).unwrap(), result);
     }
 
     #[test]
     fn deserialize_trace_result_invalid() {
-        assert!(serde_json::from_str::<Result>(r#"{"txHash": null}"#).is_err());
-        assert!(serde_json::from_str::<Result>(r#"{"result": 1, "result": 2}"#).is_err());
+        assert!(sonic_rs::from_str::<Result>(r#"{"txHash": null}"#).is_err());
+        assert!(sonic_rs::from_str::<Result>(r#"{"result": 1, "result": 2}"#).is_err());
     }
 }

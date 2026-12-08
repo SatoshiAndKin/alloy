@@ -20,6 +20,6 @@ mod tests {
         opts.tracing_options.tracer =
             Some(GethDebugTracerType::BuiltInTracer(GethDebugBuiltInTracerType::FourByteTracer));
 
-        assert_eq!(serde_json::to_string(&opts).unwrap(), r#"{"tracer":"4byteTracer"}"#);
+        assert_eq!(sonic_rs::to_string(&opts).unwrap(), r#"{"tracer":"4byteTracer"}"#);
     }
 }

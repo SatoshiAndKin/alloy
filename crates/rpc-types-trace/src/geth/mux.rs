@@ -76,8 +76,8 @@ mod tests {
         .into();
 
         assert_eq!(
-            serde_json::to_string(&opts).unwrap(),
-            r#"{"tracer":"muxTracer","tracerConfig":{"4byteTracer":null,"callTracer":{"onlyTopCall":true,"withLog":true},"prestateTracer":{"diffMode":true},"{ js_tracer_code }":null}}"#,
+            sonic_rs::from_str::<sonic_rs::Value>(&sonic_rs::to_string(&opts).unwrap()).unwrap(),
+            sonic_rs::from_str::<sonic_rs::Value>(r#"{"tracer":"muxTracer","tracerConfig":{"4byteTracer":null,"callTracer":{"onlyTopCall":true,"withLog":true},"prestateTracer":{"diffMode":true},"{ js_tracer_code }":null}}"#).unwrap(),
         );
     }
 
@@ -87,15 +87,15 @@ mod tests {
         let expected = HashMap::from([
             (
                 GethDebugTracerType::BuiltInTracer(GethDebugBuiltInTracerType::FourByteTracer),
-                GethTrace::FourByteTracer(serde_json::from_str(FOUR_BYTE_FRAME).unwrap()),
+                GethTrace::FourByteTracer(sonic_rs::from_str(FOUR_BYTE_FRAME).unwrap()),
             ),
             (
                 GethDebugTracerType::BuiltInTracer(GethDebugBuiltInTracerType::CallTracer),
-                GethTrace::CallTracer(serde_json::from_str(CALL_FRAME_WITH_LOG).unwrap()),
+                GethTrace::CallTracer(sonic_rs::from_str(CALL_FRAME_WITH_LOG).unwrap()),
             ),
             (
                 GethDebugTracerType::BuiltInTracer(GethDebugBuiltInTracerType::PreStateTracer),
-                GethTrace::PreStateTracer(serde_json::from_str(PRESTATE_FRAME).unwrap()),
+                GethTrace::PreStateTracer(sonic_rs::from_str(PRESTATE_FRAME).unwrap()),
             ),
             (
                 GethDebugTracerType::JsTracer(js_tracer_code.clone()),
@@ -103,8 +103,8 @@ mod tests {
             ),
         ]);
 
-        let raw_frame = serde_json::to_string(&expected).unwrap();
-        let trace: MuxFrame = serde_json::from_str(&raw_frame).unwrap();
+        let raw_frame = sonic_rs::to_string(&expected).unwrap();
+        let trace: MuxFrame = sonic_rs::from_str(&raw_frame).unwrap();
 
         assert_eq!(
             trace.0

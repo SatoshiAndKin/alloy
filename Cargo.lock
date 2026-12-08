@@ -805,8 +805,8 @@ dependencies = [
  "alloy-serde",
  "alloy-trie",
  "serde",
- "serde_json",
  "similar-asserts",
+ "sonic-rs",
  "thiserror 2.0.21",
 ]
 
