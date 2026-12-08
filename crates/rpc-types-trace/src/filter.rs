@@ -357,7 +357,7 @@ mod tests {
             json!({ "blockHash": { "blockHash": B256::ZERO } }),
             json!({ "blockHash": 1 }),
         ] {
-            assert!(sonic_rs::from_value::<TraceFilter>(&filter.clone()).is_err(), "{filter}");
+            assert!(sonic_rs::from_value::<TraceFilter>(&filter).is_err(), "{filter}");
         }
     }
 

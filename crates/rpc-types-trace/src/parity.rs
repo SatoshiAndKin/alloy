@@ -856,7 +856,7 @@ mod tests {
         let val = sonic_rs::from_str::<TransactionTrace>(input).unwrap();
         assert!(val.action.is_selfdestruct());
 
-        let json = sonic_rs::to_value(&val.clone()).unwrap();
+        let json = sonic_rs::to_value(&val).unwrap();
         let expect = sonic_rs::from_str::<sonic_rs::Value>(input).unwrap();
         assert_eq!(json, expect);
         let s = sonic_rs::to_string(&val).unwrap();

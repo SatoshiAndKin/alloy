@@ -31,6 +31,11 @@ serde.workspace = true
 sonic-rs.workspace = true
 thiserror.workspace = true
 
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+# Sonic's hash tables need the browser entropy backend.
+getrandom = { version = "0.3", features = ["wasm_js"] }
+
+
 [dev-dependencies]
 alloy-primitives = { workspace = true, features = ["rlp", "serde"] }
 

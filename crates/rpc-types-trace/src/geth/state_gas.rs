@@ -153,7 +153,7 @@ mod tests {
                 "stateGasUsed": "0x0",
                 "gasRefund": "0x0"
             });
-            let trace: StateGasTrace = sonic_rs::from_value(&summary.clone()).unwrap();
+            let trace: StateGasTrace = sonic_rs::from_value(&summary).unwrap();
             assert_eq!(trace.execution_gas_used, 21_000);
             let wrapped: GethTrace = sonic_rs::from_value(&summary).unwrap();
             assert_eq!(wrapped.try_into_state_gas_trace().unwrap().execution_gas_used, 21_000);

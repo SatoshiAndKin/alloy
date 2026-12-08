@@ -173,7 +173,7 @@ mod tests {
         let hash = TxHash::repeat_byte(1);
         let value = json!({"txHash": hash, "result": {"a": 1}, "extra": [1, 2]});
         let expected = Result::new_success(json!({"a": 1}), Some(hash));
-        assert_eq!(sonic_rs::from_value::<Result>(&value.clone()).unwrap(), expected);
+        assert_eq!(sonic_rs::from_value::<Result>(&value).unwrap(), expected);
         assert_eq!(sonic_rs::from_str::<Result>(&value.to_string()).unwrap(), expected);
 
         let null_error = r#"{"result": 1, "error": null}"#;
