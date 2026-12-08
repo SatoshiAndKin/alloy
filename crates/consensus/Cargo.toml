@@ -45,7 +45,6 @@ borsh = { workspace = true, optional = true, features = ["derive"] }
 # serde
 serde = { workspace = true, features = ["derive"], optional = true }
 serde_with = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
 
 # misc
 derive_more = { workspace = true, features = [
@@ -90,7 +89,6 @@ std = [
 	"derive_more/std",
 	"k256?/std",
 	"serde?/std",
-	"serde_json?/std",
 	"serde_with?/std",
 	"thiserror/std",
 	"either/std",
@@ -120,7 +118,6 @@ serde = [
 	"dep:serde",
 	"alloy-primitives/serde",
 	"dep:alloy-serde",
-    "dep:serde_json",
 	"alloy-eips/serde",
 	"alloy-trie/serde",
 	"c-kzg?/serde",
