@@ -11,9 +11,9 @@ use alloy_primitives::{Bytes, U256};
 mod limited;
 #[cfg(feature = "serde")]
 pub use limited::{SimulatePayloadLimitExceeded, SimulatePayloadSeed};
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 mod raw;
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 pub use raw::{RawSimulatePayload, RawSimulatePayloadError};
 
 /// The maximum number of blocks that can be simulated in a single request,

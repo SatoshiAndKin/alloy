@@ -84,13 +84,13 @@ impl<TxReq: for<'de> Deserialize<'de>, T: for<'de> Deserialize<'de>> CallManyLis
 /// use serde::de::DeserializeSeed;
 ///
 /// let input = r#"[{"transactions":[{},{}]},{"transactions":[]}]"#;
-/// let mut deserializer = serde_json::Deserializer::from_str(input);
+/// let mut deserializer = sonic_rs::Deserializer::from_str(input);
 /// let bundles = CallManySeed::<Vec<Bundle<TransactionRequest>>>::new(3)
 ///     .deserialize(&mut deserializer)??;
 /// deserializer.end()?;
 /// assert_eq!(bundles.len(), 2);
 ///
-/// let mut deserializer = serde_json::Deserializer::from_str(input);
+/// let mut deserializer = sonic_rs::Deserializer::from_str(input);
 /// let err = CallManySeed::<Vec<Bundle<TransactionRequest>>>::new(2)
 ///     .deserialize(&mut deserializer)?
 ///     .unwrap_err();
@@ -404,8 +404,8 @@ mod tests {
     fn parse<T: CallManyList>(
         input: &str,
         max_calls: usize,
-    ) -> Result<Result<T, CallManyLimitExceeded>, serde_json::Error> {
-        let mut deserializer = serde_json::Deserializer::from_str(input);
+    ) -> Result<Result<T, CallManyLimitExceeded>, sonic_rs::Error> {
+        let mut deserializer = sonic_rs::Deserializer::from_str(input);
         let value = CallManySeed::<T>::new(max_calls).deserialize(&mut deserializer)?;
         deserializer.end()?;
         Ok(value)
@@ -414,7 +414,7 @@ mod tests {
     #[test]
     fn decodes_bundles_within_limit() {
         let input = r#"[{"transactions":[{"gas":"0x1"}],"blockOverride":{"number":"0x2"}},{"transactions":[]}]"#;
-        let expected = serde_json::from_str::<Vec<Bundle<TransactionRequest>>>(input).unwrap();
+        let expected = sonic_rs::from_str::<Vec<Bundle<TransactionRequest>>>(input).unwrap();
         let parsed = parse::<Vec<Bundle<TransactionRequest>>>(input, 2).unwrap().unwrap();
         assert_eq!(parsed, expected);
         assert_eq!(parsed.call_count(), 2);
@@ -443,7 +443,7 @@ mod tests {
     #[test]
     fn decodes_array_encoded_bundles() {
         let input = r#"[[[{}, {}], {"number":"0x2"}], [[{}]]]"#;
-        let expected = serde_json::from_str::<Vec<Bundle<TransactionRequest>>>(input).unwrap();
+        let expected = sonic_rs::from_str::<Vec<Bundle<TransactionRequest>>>(input).unwrap();
         assert!(expected[0].block_override.is_some());
         assert_eq!(parse::<Vec<Bundle<TransactionRequest>>>(input, 3).unwrap().unwrap(), expected);
         assert_eq!(
@@ -456,17 +456,17 @@ mod tests {
     fn rejects_duplicate_fields() {
         let input = r#"[{"transactions":[{}],"transactions":[]}]"#;
         let err = parse::<Vec<Bundle<TransactionRequest>>>(input, 8).unwrap_err();
-        assert_eq!(err.to_string(), "duplicate field `transactions` at line 1 column 36");
+        assert!(err.to_string().starts_with("duplicate field `transactions`"));
 
         let input = r#"[{"transactions":[],"blockOverride":null,"blockOverride":null}]"#;
         let err = parse::<Vec<Bundle<TransactionRequest>>>(input, 8).unwrap_err();
-        assert_eq!(err.to_string(), "duplicate field `blockOverride` at line 1 column 56");
+        assert!(err.to_string().starts_with("duplicate field `blockOverride`"));
     }
 
     #[test]
     fn rejects_missing_transactions() {
         let err = parse::<Vec<Bundle<TransactionRequest>>>("[{}]", 8).unwrap_err();
-        assert_eq!(err.to_string(), "missing field `transactions` at line 1 column 3");
+        assert!(err.to_string().starts_with("missing field `transactions`"));
     }
 
     #[test]

@@ -37,7 +37,8 @@ thiserror.workspace = true
 alloy-serde = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive"], optional = true }
 serde_with = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
+sonic-rs = { workspace = true, optional = true }
+alloy-json-rpc = { workspace = true, optional = true }
 
 # arbitrary
 arbitrary = { version = "1.3", features = ["derive"], optional = true }
@@ -45,6 +46,8 @@ arbitrary = { version = "1.3", features = ["derive"], optional = true }
 alloy-sol-types.workspace = true
 
 [dev-dependencies]
+serde_json.workspace = true
+sonic-rs.workspace = true
 rmp-serde = "1.3"
 alloy-primitives = { workspace = true, features = [
     "rand",
@@ -81,15 +84,14 @@ std = [
 	"alloy-rlp/std",
 	"alloy-sol-types/std",
 	"serde?/std",
-	"serde_json?/std",
+	"dep:sonic-rs",
+	"dep:alloy-json-rpc",
 	"serde_with?/std",
 	"thiserror/std"
 ]
 serde = [
 	"alloy-trie?/serde",
 	"dep:serde",
-	"dep:serde_json",
-	"serde_json/raw_value",
 	"dep:alloy-serde",
 	"alloy-primitives/serde",
 	"alloy-consensus/serde",

@@ -747,6 +747,7 @@ dependencies = [
  "alloy-consensus",
  "alloy-consensus-any",
  "alloy-eips",
+ "alloy-json-rpc",
  "alloy-network-primitives",
  "alloy-primitives",
  "alloy-rlp",
@@ -764,6 +765,7 @@ dependencies = [
  "serde_json",
  "serde_with",
  "similar-asserts",
+ "sonic-rs",
  "thiserror 2.0.21",
 ]
 

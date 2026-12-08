@@ -1,5 +1,7 @@
 //! Ethereum types for pub-sub
 
+use sonic_rs::{JsonContainerTrait, JsonValueTrait};
+
 use crate::{Filter, Header, Log, Transaction, TransactionReceipt};
 use alloc::{boxed::Box, vec::Vec};
 use alloy_primitives::B256;
@@ -215,9 +217,9 @@ impl Params {
         matches!(self, Self::Logs(_))
     }
 
-    /// Creates a new [`Params`] from a [`serde_json::Value`].
+    /// Creates a new [`Params`] from a [`sonic_rs::Value`].
     #[cfg(feature = "serde")]
-    pub fn from_json_value(v: serde_json::Value) -> Result<Self, serde_json::Error> {
+    pub fn from_json_value(v: sonic_rs::Value) -> Result<Self, sonic_rs::Error> {
         // `Params::None` serializes as `[]`
         if v.is_null() || v.as_array().is_some_and(|params| params.is_empty()) {
             return Ok(Self::None);
@@ -227,13 +229,12 @@ impl Params {
             return Ok(val.into());
         }
 
-        let is_transaction_receipts =
-            v.as_object().is_some_and(|obj| obj.contains_key("transactionHashes"));
+        let is_transaction_receipts = v.get("transactionHashes").is_some();
         if is_transaction_receipts {
-            return serde_json::from_value::<TransactionReceiptsParams>(v).map(Into::into);
+            return sonic_rs::from_value::<TransactionReceiptsParams>(&v).map(Into::into);
         }
 
-        serde_json::from_value::<Filter>(v).map(Into::into)
+        sonic_rs::from_value::<Filter>(&v).map(Into::into)
     }
 }
 
@@ -262,7 +263,7 @@ impl serde::Serialize for Params {
         S: serde::Serializer,
     {
         match self {
-            Self::None => (&[] as &[serde_json::Value]).serialize(serializer),
+            Self::None => (&[] as &[()]).serialize(serializer),
             Self::Logs(logs) => logs.serialize(serializer),
             Self::Bool(full) => full.serialize(serializer),
             Self::TransactionReceipts(params) => params.serialize(serializer),
@@ -276,7 +277,7 @@ impl<'a> serde::Deserialize<'a> for Params {
     where
         D: serde::Deserializer<'a>,
     {
-        let v = serde_json::Value::deserialize(deserializer)?;
+        let v = sonic_rs::Value::deserialize(deserializer)?;
         Self::from_json_value(v).map_err(serde::de::Error::custom)
     }
 }
@@ -291,21 +292,21 @@ mod tests {
     #[test]
     fn params_serde() {
         // Test deserialization of boolean parameter
-        let s: Params = serde_json::from_str("true").unwrap();
+        let s: Params = sonic_rs::from_str("true").unwrap();
         assert_eq!(s, Params::Bool(true));
 
         // Test deserialization of null (None) parameter
-        let s: Params = serde_json::from_str("null").unwrap();
+        let s: Params = sonic_rs::from_str("null").unwrap();
         assert_eq!(s, Params::None);
 
         // Test deserialization of log parameters
         let filter = Filter::default();
-        let s: Params = serde_json::from_str(&serde_json::to_string(&filter).unwrap()).unwrap();
+        let s: Params = sonic_rs::from_str(&sonic_rs::to_string(&filter).unwrap()).unwrap();
         assert_eq!(s, Params::Logs(Box::new(filter)));
 
         // Test deserialization of transaction receipts parameters
         let json = r#"{"transactionHashes":["0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060"]}"#;
-        let param: Params = serde_json::from_str(json).unwrap();
+        let param: Params = sonic_rs::from_str(json).unwrap();
         match param {
             Params::TransactionReceipts(params) => {
                 assert_eq!(
@@ -320,7 +321,7 @@ mod tests {
 
         // Test deserialization of transaction receipts parameters, with null transactionHashes
         let json = r#"{"transactionHashes":null}"#;
-        let param: Params = serde_json::from_str(json).unwrap();
+        let param: Params = sonic_rs::from_str(json).unwrap();
         match param {
             Params::TransactionReceipts(params) => {
                 assert_eq!(params.transaction_hashes, None);
@@ -330,7 +331,7 @@ mod tests {
 
         // Test deserialization of transaction receipts parameters, with empty transactionHashes
         let json = r#"{"transactionHashes":[]}"#;
-        let param: Params = serde_json::from_str(json).unwrap();
+        let param: Params = sonic_rs::from_str(json).unwrap();
         match param {
             Params::TransactionReceipts(params) => {
                 assert_eq!(params.transaction_hashes, Some(vec![]));
@@ -353,7 +354,7 @@ mod tests {
             assert_eq!(kind, parsed);
 
             // Verify FromStr matches serde
-            let serde_str = serde_json::to_string(&kind).unwrap();
+            let serde_str = sonic_rs::to_string(&kind).unwrap();
             let serde_str = serde_str.trim_matches('"');
             assert_eq!(s, serde_str);
             assert_eq!(SubscriptionKind::from_str(serde_str).unwrap(), kind);
@@ -362,7 +363,7 @@ mod tests {
 
     #[test]
     fn params_serialize() {
-        let filter = serde_json::to_string(&Filter::default()).unwrap();
+        let filter = sonic_rs::to_string(&Filter::default()).unwrap();
         for (param, expected) in [
             (Params::None, "[]"),
             (Params::Bool(true), "true"),
@@ -381,14 +382,13 @@ mod tests {
                 r#"{"transactionHashes":null}"#,
             ),
         ] {
-            assert_eq!(serde_json::to_string(&param).unwrap(), expected);
+            assert_eq!(sonic_rs::to_string(&param).unwrap(), expected);
         }
 
         // None must be serialized as `null` (not omitted) so that round-tripping
         // through `Params::from_json_value` keeps the `TransactionReceipts` variant.
         let param = Params::TransactionReceipts(TransactionReceiptsParams::default());
-        let roundtrip: Params =
-            serde_json::from_str(&serde_json::to_string(&param).unwrap()).unwrap();
+        let roundtrip: Params = sonic_rs::from_str(&sonic_rs::to_string(&param).unwrap()).unwrap();
         assert_eq!(roundtrip, param);
     }
 
@@ -401,7 +401,7 @@ mod tests {
             highest_block: Some(1108),
         };
 
-        let serialized = serde_json::to_string(&metadata).unwrap();
+        let serialized = sonic_rs::to_string(&metadata).unwrap();
         // Block numbers should be hex-encoded per EIP-1474
         assert_eq!(
             serialized,
@@ -409,7 +409,7 @@ mod tests {
         );
 
         // Roundtrip
-        let deserialized: SyncStatusMetadata = serde_json::from_str(&serialized).unwrap();
+        let deserialized: SyncStatusMetadata = sonic_rs::from_str(&serialized).unwrap();
         assert_eq!(metadata, deserialized);
 
         // Test without highest_block
@@ -419,10 +419,10 @@ mod tests {
             current_block: 100,
             highest_block: None,
         };
-        let serialized = serde_json::to_string(&metadata_no_highest).unwrap();
+        let serialized = sonic_rs::to_string(&metadata_no_highest).unwrap();
         assert_eq!(serialized, r#"{"syncing":false,"startingBlock":"0x0","currentBlock":"0x64"}"#);
 
-        let deserialized: SyncStatusMetadata = serde_json::from_str(&serialized).unwrap();
+        let deserialized: SyncStatusMetadata = sonic_rs::from_str(&serialized).unwrap();
         assert_eq!(metadata_no_highest, deserialized);
     }
 }
@@ -433,12 +433,12 @@ mod params_none_tests {
 
     #[test]
     fn params_none_roundtrip() {
-        let serialized = serde_json::to_string(&Params::None).unwrap();
-        assert_eq!(serde_json::from_str::<Params>(&serialized).unwrap(), Params::None);
+        let serialized = sonic_rs::to_string(&Params::None).unwrap();
+        assert_eq!(sonic_rs::from_str::<Params>(&serialized).unwrap(), Params::None);
     }
 
     #[test]
     fn params_non_empty_array_is_rejected() {
-        assert!(serde_json::from_str::<Params>("[true]").is_err());
+        assert!(sonic_rs::from_str::<Params>("[true]").is_err());
     }
 }

@@ -44,7 +44,7 @@ pub mod serde_bincode_compat {
 #[cfg_attr(
     feature = "serde",
     serde(
-        try_from = "tx_serde::TransactionSerdeHelper<T>",
+        from = "tx_serde::TransactionSerdeHelper<T>",
         bound = "T: TransactionTrait + Clone + serde::Serialize + serde::de::DeserializeOwned"
     )
 )]
@@ -555,10 +555,8 @@ mod tx_serde {
         }
     }
 
-    impl<T: TransactionTrait> TryFrom<TransactionSerdeHelper<T>> for Transaction<T> {
-        type Error = serde_json::Error;
-
-        fn try_from(value: TransactionSerdeHelper<T>) -> Result<Self, Self::Error> {
+    impl<T: TransactionTrait> From<TransactionSerdeHelper<T>> for Transaction<T> {
+        fn from(value: TransactionSerdeHelper<T>) -> Self {
             let TransactionSerdeHelper {
                 inner,
                 block_hash,
@@ -570,19 +568,19 @@ mod tx_serde {
             } = value;
 
             // Try to get `gasPrice` field from inner envelope or from `MaybeGasPrice` (making
-            // sure to saturate when converting to u128), otherwise return error.
+            // sure to saturate when converting to u128), leave it unset when absent.
             let effective_gas_price = inner
                 .gas_price()
                 .or_else(|| gas_price.effective_gas_price.map(|g| g.saturating_to()));
 
-            Ok(Self {
+            Self {
                 inner: Recovered::new_unchecked(inner, from),
                 block_hash,
                 block_number,
                 transaction_index,
                 effective_gas_price,
                 block_timestamp,
-            })
+            }
         }
     }
 }
