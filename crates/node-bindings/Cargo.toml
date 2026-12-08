@@ -30,7 +30,7 @@ alloy-signer.workspace = true
 alloy-hardforks.workspace = true
 k256.workspace = true
 rand.workspace = true
-serde_json = { workspace = true, features = ["std"] }
+sonic-rs.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
 tracing.workspace = true

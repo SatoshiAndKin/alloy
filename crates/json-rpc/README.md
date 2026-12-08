@@ -32,25 +32,17 @@ them. The client-oriented [`RpcRecv`] trait requires owned response types.
 Most applications should use [`alloy-rpc-client`] or [`alloy-provider`]
 instead of constructing these protocol types directly.
 
-## Optional JSON backend
+## JSON backend
 
-Enable the `sonic-rs` Cargo feature on `alloy`, `alloy-provider`,
-`alloy-rpc-client`, `alloy-pubsub`, or `alloy-json-rpc` to use Sonic for
-RPC request encoding, response decoding, and raw JSON forwarding on x86-64
-and AArch64. The default backend is `serde_json`. The
-`alloy_json_rpc::codec` module exposes the selected backend's raw value, error,
-and generic value types. Use those types with the codec functions to support
-both builds. Sonic uses its lazy JSON parser to capture raw values. Alloy's
-facade feature also enables Sonic for ABI files and `sol!`. Downstream projects
-that enable it need the Core patches from Alloy's workspace manifest in their
-root manifest.
+Sonic encodes RPC requests, decodes responses, and forwards raw JSON. The
+`alloy_json_rpc::codec` module exposes the JSON types and operations. Use the
+`sonic-rs` feature on the Alloy fork to also enable Sonic for ABI files and
+`sol!`. Downstream projects that enable this feature need the Core patches
+from Alloy's workspace manifest in their root Cargo manifest.
 
-Enable `sonic-rs-avx512` to opt into Sonic's AVX-512 implementation through the
-same crates. This feature selects Sonic for RPC and works in downstream
-projects that use the released Alloy Core crates.
-Sonic selects its AVX-512 code when the build target enables AVX-512. For a binary you will run only on its build host, use
-`-C target-cpu=native` on a compatible x86-64 CPU. AArch64 keeps its native Sonic
-path.
+Enable `sonic-rs-avx512` to opt into Sonic's AVX-512 implementation. It is
+selected when the build target enables AVX-512. Use `-C target-cpu=native`
+for a binary that will run on its compatible build host.
 
 Reqwest sends and receives bytes through the selected codec. Alloy does not
 enable Reqwest's `json` feature. Other packages can enable that Cargo feature

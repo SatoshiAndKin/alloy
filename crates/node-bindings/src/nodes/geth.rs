@@ -583,9 +583,10 @@ impl Geth {
             })?;
 
             // serialize genesis and write to file
-            serde_json::to_writer_pretty(&mut file, &genesis).map_err(|_| {
-                NodeError::GenesisError("could not write genesis to file".to_string())
-            })?;
+            sonic_rs::to_writer_pretty(sonic_rs::writer::BufferedWriter::new(&mut file), &genesis)
+                .map_err(|_| {
+                    NodeError::GenesisError("could not write genesis to file".to_string())
+                })?;
 
             let mut init_cmd = Command::new(bin_path);
             if let Some(data_dir) = &self.data_dir {

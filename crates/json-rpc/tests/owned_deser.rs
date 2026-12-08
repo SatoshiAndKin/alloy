@@ -1,12 +1,14 @@
 //! Deserialization from owned input, where map keys cannot be borrowed.
 
-use alloy_json_rpc::{PubSubItem, Request};
-use serde_json::{json, Value};
+use alloy_json_rpc::{
+    codec::{dom, json, Value},
+    PubSubItem, Request,
+};
 
 #[test]
 fn request_and_pubsub_item_deserialize_from_owned_input() {
     let request = json!({"jsonrpc": "2.0", "method": "m", "params": [1], "id": 1});
-    serde_json::from_value::<Request<Value>>(request.clone()).unwrap();
+    dom::from_value::<Request<Value>>(&request).unwrap();
     alloy_json_rpc::codec::from_reader::<_, Request<Value>>(request.to_string().as_bytes())
         .unwrap();
     let notification = json!({
