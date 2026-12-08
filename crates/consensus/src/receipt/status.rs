@@ -105,7 +105,6 @@ mod serde_eip658 {
         de::{Error, MapAccess},
         Deserialize, Serialize,
     };
-    use serde_json::Value;
 
     #[derive(serde::Serialize, serde::Deserialize)]
     #[serde(untagged)]
@@ -127,21 +126,34 @@ mod serde_eip658 {
     /// and a valid `status` makes an invalid `root` irrelevant.
     #[derive(Default)]
     pub(crate) struct Eip658Fields {
-        pub(crate) status: Entry,
-        pub(crate) root: Entry,
+        pub(crate) status: Entry<Status>,
+        pub(crate) root: Entry<B256>,
+    }
+
+    #[derive(Default, Deserialize)]
+    pub(crate) struct Status(#[serde(with = "alloy_serde::quantity")] bool);
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    pub(crate) enum EntryValue<T> {
+        Valid(T),
+        Invalid(serde::de::IgnoredAny),
     }
 
     #[derive(Default)]
-    pub(crate) enum Entry {
+    pub(crate) enum Entry<T> {
         #[default]
         Missing,
-        Single(Value),
+        Single(EntryValue<T>),
         Repeated,
     }
 
-    impl Entry {
+    impl<T> Entry<T> {
         /// Reads the value of the next key, keeping it only if the key was not seen before.
-        pub(crate) fn read<'de, A: MapAccess<'de>>(&mut self, map: &mut A) -> Result<(), A::Error> {
+        pub(crate) fn read<'de, A: MapAccess<'de>>(&mut self, map: &mut A) -> Result<(), A::Error>
+        where
+            T: Deserialize<'de>,
+        {
             *self = match self {
                 Self::Missing => Self::Single(map.next_value()?),
                 _ => {
@@ -156,15 +168,11 @@ mod serde_eip658 {
     impl Eip658Fields {
         /// Resolves the collected entries, preferring `status` over `root`.
         pub(crate) fn finish<E: Error>(self) -> Result<Eip658Value, E> {
-            if let Entry::Single(status) = self.status {
-                if let Ok(status) = alloy_serde::quantity::deserialize(status) {
-                    return Ok(Eip658Value::Eip658(status));
-                }
+            if let Entry::Single(EntryValue::Valid(Status(status))) = self.status {
+                return Ok(Eip658Value::Eip658(status));
             }
-            if let Entry::Single(root) = self.root {
-                if let Ok(root) = B256::deserialize(root) {
-                    return Ok(Eip658Value::PostState(root));
-                }
+            if let Entry::Single(EntryValue::Valid(root)) = self.root {
+                return Ok(Eip658Value::PostState(root));
             }
             Err(E::custom("data did not match any variant of untagged enum SerdeHelper"))
         }

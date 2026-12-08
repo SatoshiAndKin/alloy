@@ -134,6 +134,8 @@ pub mod serde_bincode_compat {
 
 #[doc(hidden)]
 pub mod private {
+    #[cfg(feature = "serde")]
+    pub use alloc::string::String;
     pub use alloy_eips;
     pub use alloy_primitives;
     pub use alloy_rlp;
@@ -144,6 +146,27 @@ pub mod private {
     pub use arbitrary;
     #[cfg(feature = "serde")]
     pub use serde;
+
+    /// Preserves the tagged transaction error when all untagged alternatives fail.
     #[cfg(feature = "serde")]
-    pub use serde_json;
+    #[derive(Debug)]
+    pub struct TaggedTxError<T> {
+        /// Error from the tagged transaction decoder.
+        pub message: String,
+        transaction: core::marker::PhantomData<fn() -> T>,
+    }
+
+    #[cfg(feature = "serde")]
+    impl<'de, T: serde::Deserialize<'de>> serde::Deserialize<'de> for TaggedTxError<T> {
+        fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+            use alloc::string::ToString;
+
+            match T::deserialize(deserializer) {
+                Err(error) => {
+                    Ok(Self { message: error.to_string(), transaction: core::marker::PhantomData })
+                }
+                Ok(_) => Err(serde::de::Error::custom("expected an invalid tagged transaction")),
+            }
+        }
+    }
 }

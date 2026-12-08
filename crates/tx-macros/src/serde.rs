@@ -10,7 +10,6 @@ pub(crate) struct SerdeGenerator<'a> {
     variants: &'a GroupedVariants,
     alloy_consensus: &'a Path,
     serde: TokenStream,
-    serde_json: TokenStream,
     serde_cfg: &'a TokenStream,
 }
 
@@ -23,8 +22,7 @@ impl<'a> SerdeGenerator<'a> {
         serde_cfg: &'a TokenStream,
     ) -> Self {
         let serde = quote! { #alloy_consensus::private::serde };
-        let serde_json = quote! { #alloy_consensus::private::serde_json };
-        Self { input_type_name, generics, variants, alloy_consensus, serde, serde_json, serde_cfg }
+        Self { input_type_name, generics, variants, alloy_consensus, serde, serde_cfg }
     }
 
     /// Generate all serde-related code.
@@ -36,7 +34,7 @@ impl<'a> SerdeGenerator<'a> {
 
         let tagged_enum = self.generate_tagged_enum(&deserialize_bounds_str);
         let tagged_ref_enum = self.generate_tagged_ref_enum(&serialize_bounds_str);
-        let untagged_enum = self.generate_untagged_enum();
+        let untagged_enum = self.generate_untagged_enum(&deserialize_bounds_str);
         let untagged_ref_enum = self.generate_untagged_ref_enum(&serialize_bounds_str);
         let impls = self.generate_serde_impls(&serialize_bounds, &deserialize_bounds);
 
@@ -192,22 +190,26 @@ impl<'a> SerdeGenerator<'a> {
     }
 
     /// Generate the untagged transaction types enum.
-    fn generate_untagged_enum(&self) -> TokenStream {
+    fn generate_untagged_enum(&self, deserialize_bounds_str: &str) -> TokenStream {
         let generics = self.generics;
+        let serde = &self.serde;
+        let serde_str = serde.to_string();
+        let alloy_consensus = self.alloy_consensus;
 
-        let (legacy_variant, legacy_arm, legacy_deserialize) = self.generate_legacy_handling();
+        let (legacy_variant, legacy_arm) = self.generate_legacy_handling();
         let untagged_variants =
             self.generate_untagged_variants(&legacy_variant, false, |ty| quote! { #ty });
         let untagged_conversions = self.generate_untagged_conversions(&legacy_arm);
-        let deserialize_impl = self.generate_untagged_deserialize(&legacy_deserialize);
 
         quote! {
-            pub(crate) enum UntaggedTxTypes #generics {
+            #[derive(#serde::Deserialize)]
+            #[serde(untagged, bound = #deserialize_bounds_str, crate = #serde_str)]
+            enum UntaggedTxTypes #generics {
                 Tagged(TaggedTxTypes #generics),
                 #untagged_variants
+                Invalid(#alloy_consensus::private::TaggedTxError<TaggedTxTypes #generics>),
             }
 
-            #deserialize_impl
             #untagged_conversions
         }
     }
@@ -278,69 +280,24 @@ impl<'a> SerdeGenerator<'a> {
     }
 
     /// Generate legacy transaction handling for serde.
-    fn generate_legacy_handling(&self) -> (TokenStream, TokenStream, TokenStream) {
+    fn generate_legacy_handling(&self) -> (TokenStream, TokenStream) {
         if let Some(legacy) = self.variants.legacy_variant() {
             let ty = &legacy.ty;
             let name = &legacy.name;
             let alloy_consensus = self.alloy_consensus;
+            let deserialize =
+                quote!(#alloy_consensus::transaction::untagged_legacy_serde::deserialize)
+                    .to_string();
 
-            let variant = quote! { UntaggedLegacy(#ty) };
-            let arm = quote! { UntaggedTxTypes::UntaggedLegacy(tx) => Self::#name(tx), };
-            let deserialize = quote! {
-                if let Ok(val) = #alloy_consensus::transaction::untagged_legacy_serde::deserialize(deserializer).map(Self::UntaggedLegacy) {
-                    return Ok(val);
-                }
+            let variant = quote! {
+                #[serde(deserialize_with = #deserialize)]
+                UntaggedLegacy(#ty),
             };
-
-            (variant, arm, deserialize)
+            let input = self.input_type_name;
+            let arm = quote! { Self::UntaggedLegacy(tx) => Ok(#input::#name(tx)), };
+            (variant, arm)
         } else {
-            (quote! {}, quote! {}, quote! {})
-        }
-    }
-
-    /// Generate custom deserialize implementation for untagged types.
-    fn generate_untagged_deserialize(&self, legacy_deserialize: &TokenStream) -> TokenStream {
-        let generics = self.generics;
-        let unwrapped_generics = &generics.params;
-        let serde = &self.serde;
-        let serde_json = &self.serde_json;
-        let serde_bounds = self.generate_deserialize_bounds();
-
-        let flattened_names = self.variants.flattened.iter().map(|v| &v.name);
-
-        quote! {
-            // Manually modified derived serde(untagged) to preserve the error of the TaggedTxTypes
-            // attempt.
-            impl<'de, #unwrapped_generics> #serde::Deserialize<'de> for UntaggedTxTypes #generics where #serde_bounds {
-                fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-                where
-                    D: #serde::Deserializer<'de>,
-                {
-                    let value = #serde_json::Value::deserialize(deserializer)?;
-                    let deserializer = &value;
-
-                    let tagged_res =
-                        TaggedTxTypes::<#unwrapped_generics>::deserialize(deserializer).map(Self::Tagged).map_err(#serde::de::Error::custom);
-
-                    if tagged_res.is_ok() {
-                        // return tagged if successful
-                        return tagged_res;
-                    }
-
-                    // proceed with flattened variants
-                    #(
-                        if let Ok(val) = #serde::Deserialize::deserialize(deserializer).map(Self::#flattened_names) {
-                            return Ok(val);
-                        }
-                    )*
-
-                    #legacy_deserialize
-
-                    // return the original error, which is more useful than the untagged error
-                    //  > "data did not match any variant of untagged enum UntaggedTxTypes"
-                    tagged_res
-                }
-            }
+            (quote! {}, quote! {})
         }
     }
 
@@ -349,16 +306,18 @@ impl<'a> SerdeGenerator<'a> {
         let input_type_name = self.input_type_name;
         let (impl_generics, ty_generics, _) = self.generics.split_for_impl();
         let flattened_names = self.variants.flattened.iter().map(|v| &v.name).collect::<Vec<_>>();
+        let alloy_consensus = self.alloy_consensus;
 
         quote! {
-            impl #impl_generics From<UntaggedTxTypes #ty_generics> for #input_type_name #ty_generics {
-                fn from(value: UntaggedTxTypes #ty_generics) -> Self {
-                    match value {
-                        UntaggedTxTypes::Tagged(value) => value.into(),
+            impl #impl_generics UntaggedTxTypes #ty_generics {
+                fn into_result(self) -> Result<#input_type_name #ty_generics, #alloy_consensus::private::String> {
+                    match self {
+                        Self::Tagged(value) => Ok(value.into()),
                         #(
-                            UntaggedTxTypes::#flattened_names(value) => Self::#flattened_names(value),
+                            Self::#flattened_names(value) => Ok(#input_type_name::#flattened_names(value)),
                         )*
                         #legacy_arm
+                        Self::Invalid(error) => Err(error.message),
                     }
                 }
             }
@@ -385,7 +344,9 @@ impl<'a> SerdeGenerator<'a> {
 
             impl <'de, #unwrapped_generics> #serde::Deserialize<'de> for #input_type_name #ty_generics where #deserialize_bounds {
                 fn deserialize<D: #serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-                    UntaggedTxTypes::<#unwrapped_generics>::deserialize(deserializer).map(Into::into)
+                    UntaggedTxTypes::<#unwrapped_generics>::deserialize(deserializer)?
+                        .into_result()
+                        .map_err(#serde::de::Error::custom)
                 }
             }
         }
