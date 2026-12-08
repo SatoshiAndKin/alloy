@@ -25,7 +25,9 @@ pub use block::*;
 mod call;
 pub use call::{Bundle, EthCallResponse, StateContext, TransactionIndex};
 #[cfg(feature = "serde")]
-pub use call::{CallManyLimitExceeded, CallManyList, CallManySeed, RawCallMany, RawCallManyError};
+pub use call::{CallManyLimitExceeded, CallManyList, CallManySeed};
+#[cfg(all(feature = "std", feature = "serde"))]
+pub use call::{RawCallMany, RawCallManyError};
 
 pub mod error;
 

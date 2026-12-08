@@ -43,7 +43,7 @@ impl core::error::Error for SimulatePayloadLimitExceeded {}
 /// use serde::de::DeserializeSeed;
 ///
 /// let input = r#"{"blockStateCalls":[{"calls":[{}]}]}"#;
-/// let mut deserializer = serde_json::Deserializer::from_str(input);
+/// let mut deserializer = sonic_rs::Deserializer::from_str(input);
 /// let payload = SimulatePayloadSeed::<TransactionRequest>::new(256, 4096)
 ///     .deserialize(&mut deserializer)??;
 /// deserializer.end()?;
@@ -475,9 +475,9 @@ mod tests {
         max_calls: usize,
     ) -> Result<
         Result<SimulatePayload<TransactionRequest>, SimulatePayloadLimitExceeded>,
-        serde_json::Error,
+        sonic_rs::Error,
     > {
-        let mut deserializer = serde_json::Deserializer::from_str(input);
+        let mut deserializer = sonic_rs::Deserializer::from_str(input);
         let result = SimulatePayloadSeed::<TransactionRequest>::new(max_blocks, max_calls)
             .deserialize(&mut deserializer)?;
         deserializer.end()?;
@@ -542,17 +542,17 @@ mod tests {
     #[test]
     fn preserves_regular_payload_fields() {
         let input = r#"{"blockStateCalls":[{"blockOverrides":null,"stateOverrides":null,"calls":[{}],"other":true}],"traceTransfers":true,"validation":true,"returnFullTransactions":true}"#;
-        let expected = serde_json::from_str::<SimulatePayload<TransactionRequest>>(input).unwrap();
+        let expected = sonic_rs::from_str::<SimulatePayload<TransactionRequest>>(input).unwrap();
         let parsed = parse(input, 1, 1).unwrap().unwrap();
-        assert_eq!(serde_json::to_value(parsed).unwrap(), serde_json::to_value(expected).unwrap());
+        assert_eq!(sonic_rs::to_value(&parsed).unwrap(), sonic_rs::to_value(&expected).unwrap());
     }
 
     #[test]
     fn accepts_payload_and_block_sequence_forms() {
         let input = r#"[[[null,null,[{}]]],true,false,true]"#;
-        let expected = serde_json::from_str::<SimulatePayload<TransactionRequest>>(input).unwrap();
+        let expected = sonic_rs::from_str::<SimulatePayload<TransactionRequest>>(input).unwrap();
         let parsed = parse(input, 1, 1).unwrap().unwrap();
-        assert_eq!(serde_json::to_value(parsed).unwrap(), serde_json::to_value(expected).unwrap());
+        assert_eq!(sonic_rs::to_value(&parsed).unwrap(), sonic_rs::to_value(&expected).unwrap());
     }
 
     #[test]
@@ -571,7 +571,7 @@ mod tests {
     #[test]
     fn regular_deserialization_has_no_added_limits() {
         let input = payload_with_calls(&[3]);
-        let parsed = serde_json::from_str::<SimulatePayload<TransactionRequest>>(&input).unwrap();
+        let parsed = sonic_rs::from_str::<SimulatePayload<TransactionRequest>>(&input).unwrap();
         assert_eq!(parsed.block_state_calls[0].calls.len(), 3);
         assert!(matches!(parse(&input, 1, 2).unwrap(), Err(SimulatePayloadLimitExceeded::Calls)));
     }

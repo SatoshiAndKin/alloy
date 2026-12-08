@@ -2,8 +2,8 @@
 
 use super::{CallManyLimitExceeded, CallManyList, CallManySeed};
 use alloc::boxed::Box;
+use alloy_json_rpc::codec::RawValue;
 use serde::{de::DeserializeSeed, Deserialize, Deserializer, Serialize};
-use serde_json::value::RawValue;
 
 /// The calls of an `eth_callMany`, `debug_traceCallMany` or `trace_callMany` request, whose
 /// decoding is deferred until the caller's call limit is known.
@@ -17,7 +17,7 @@ use serde_json::value::RawValue;
 ///
 /// Serializing [`Self::Raw`] directly to JSON text preserves the original JSON.
 ///
-/// Deserialization requires a `serde_json` deserializer and does not work inside
+/// Deserialization requires the Sonic deserializer and does not work inside
 /// `#[serde(untagged)]` or `#[serde(flatten)]` containers, which buffer their input.
 ///
 /// # Example
@@ -26,7 +26,7 @@ use serde_json::value::RawValue;
 /// use alloy_rpc_types_eth::{Bundle, RawCallMany, RawCallManyError, TransactionRequest};
 ///
 /// let input = r#"[{"transactions":[{},{}]},{"transactions":[{}]}]"#;
-/// let calls: RawCallMany<Vec<Bundle<TransactionRequest>>> = serde_json::from_str(input)?;
+/// let calls: RawCallMany<Vec<Bundle<TransactionRequest>>> = sonic_rs::from_str(input)?;
 ///
 /// let err = calls.clone().parse(2).unwrap_err();
 /// assert!(matches!(err, RawCallManyError::LimitExceeded(_)));
@@ -72,7 +72,7 @@ impl<T: CallManyList> RawCallMany<T> {
     pub fn parse(self, max_calls: usize) -> Result<T, RawCallManyError> {
         match self {
             Self::Raw(raw) => {
-                let mut deserializer = serde_json::Deserializer::from_str(raw.get());
+                let mut deserializer = sonic_rs::Deserializer::from_str(raw.get());
                 let calls = CallManySeed::new(max_calls).deserialize(&mut deserializer)?;
                 deserializer.end()?;
                 Ok(calls?)
@@ -97,7 +97,7 @@ pub enum RawCallManyError {
     /// JSON-RPC servers usually report this as invalid params (`-32602`). Its message can quote
     /// request input.
     #[error(transparent)]
-    Json(#[from] serde_json::Error),
+    Json(#[from] sonic_rs::Error),
     /// The request exceeds the call limit passed to [`RawCallMany::parse`].
     #[error(transparent)]
     LimitExceeded(#[from] CallManyLimitExceeded),
@@ -114,8 +114,8 @@ mod tests {
     #[test]
     fn parses_raw_input_within_limit() {
         let input = r#"[{"transactions":[{"gas":"0x1"}]},{"transactions":[]}]"#;
-        let expected = serde_json::from_str::<Bundles>(input).unwrap();
-        let calls = serde_json::from_str::<RawCallMany<Bundles>>(input).unwrap();
+        let expected = sonic_rs::from_str::<Bundles>(input).unwrap();
+        let calls = sonic_rs::from_str::<RawCallMany<Bundles>>(input).unwrap();
         assert_eq!(calls.parse(2).unwrap(), expected);
     }
 
@@ -123,7 +123,7 @@ mod tests {
     fn rejects_raw_input_over_limit() {
         let input = r#"[[{},["trace"]],[{},["trace"]]]"#;
         let calls =
-            serde_json::from_str::<RawCallMany<Vec<(TransactionRequest, Vec<String>)>>>(input)
+            sonic_rs::from_str::<RawCallMany<Vec<(TransactionRequest, Vec<String>)>>>(input)
                 .unwrap();
         assert!(matches!(calls.parse(1), Err(RawCallManyError::LimitExceeded(_))));
     }
@@ -131,7 +131,7 @@ mod tests {
     #[test]
     fn rejects_malformed_input() {
         for input in [r#""x""#, r#"{"transactions":[]}"#, r#"[{"transactions":{}}]"#] {
-            let calls = serde_json::from_str::<RawCallMany<Bundles>>(input).unwrap();
+            let calls = sonic_rs::from_str::<RawCallMany<Bundles>>(input).unwrap();
             assert!(matches!(calls.parse(8), Err(RawCallManyError::Json(_))), "{input}");
         }
     }
@@ -149,12 +149,12 @@ mod tests {
     #[test]
     fn serializes_raw_and_parsed_like_calls() {
         let input = r#"[{"transactions":[{}]}]"#;
-        let calls = serde_json::from_str::<RawCallMany<Bundles>>(input).unwrap();
-        assert_eq!(serde_json::to_string(&calls).unwrap(), input);
+        let calls = sonic_rs::from_str::<RawCallMany<Bundles>>(input).unwrap();
+        assert_eq!(sonic_rs::to_string(&calls).unwrap(), input);
         let bundles = vec![Bundle::<TransactionRequest>::default()];
         assert_eq!(
-            serde_json::to_value(RawCallMany::from(bundles.clone())).unwrap(),
-            serde_json::to_value(bundles).unwrap()
+            sonic_rs::to_value(&RawCallMany::from(bundles.clone())).unwrap(),
+            sonic_rs::to_value(&bundles).unwrap()
         );
     }
 }

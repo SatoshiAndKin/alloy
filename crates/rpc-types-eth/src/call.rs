@@ -9,9 +9,9 @@ use alloy_primitives::Bytes;
 mod limited;
 #[cfg(feature = "serde")]
 pub use limited::{CallManyLimitExceeded, CallManyList, CallManySeed};
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 mod raw;
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 pub use raw::{RawCallMany, RawCallManyError};
 
 /// Bundle of transactions

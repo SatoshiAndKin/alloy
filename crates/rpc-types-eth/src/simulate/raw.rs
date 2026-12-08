@@ -3,11 +3,11 @@
 use super::{SimulatePayload, SimulatePayloadLimitExceeded, SimulatePayloadSeed};
 use crate::TransactionRequest;
 use alloc::boxed::Box;
+use alloy_json_rpc::codec::RawValue;
 use serde::{
     de::{DeserializeOwned, DeserializeSeed},
     Deserialize, Deserializer, Serialize,
 };
-use serde_json::value::RawValue;
 
 /// An `eth_simulateV1` payload whose decoding is deferred until the caller's limits are known.
 ///
@@ -21,11 +21,11 @@ use serde_json::value::RawValue;
 /// parameter would be decoded without any limits.
 ///
 /// Serializing [`Self::Raw`] directly to JSON text preserves the original JSON. Converting it
-/// to [`serde_json::Value`] parses that text again using the rules for a generic JSON value.
+/// to [`sonic_rs::Value`] parses that text again using the rules for a generic JSON value.
 /// To forward a request with enforced limits, serialize the [`SimulatePayload`] returned by
 /// [`Self::parse`].
 ///
-/// Deserialization requires a `serde_json` deserializer and does not work inside
+/// Deserialization requires the Sonic deserializer and does not work inside
 /// `#[serde(untagged)]` or `#[serde(flatten)]` containers, which buffer their input.
 ///
 /// # Example
@@ -34,9 +34,10 @@ use serde_json::value::RawValue;
 /// use alloy_rpc_types_eth::simulate::{
 ///     RawSimulatePayload, RawSimulatePayloadError, SimulatePayloadLimitExceeded,
 /// };
+/// use sonic_rs::JsonContainerTrait;
 ///
 /// let input = r#"{"blockStateCalls":[{"calls":[{}]},{"calls":[]}]}"#;
-/// let payload: RawSimulatePayload = serde_json::from_str(input)?;
+/// let payload: RawSimulatePayload = sonic_rs::from_str(input)?;
 ///
 /// let err = payload.clone().parse(1, 16).unwrap_err();
 /// assert!(matches!(
@@ -45,7 +46,7 @@ use serde_json::value::RawValue;
 /// ));
 ///
 /// let payload = payload.parse(2, 16)?;
-/// let forwarded = serde_json::to_value(&payload)?;
+/// let forwarded = sonic_rs::to_value(&payload)?;
 /// assert_eq!(forwarded["blockStateCalls"].as_array().unwrap().len(), 2);
 /// # Ok::<(), Box<dyn core::error::Error>>(())
 /// ```
@@ -111,7 +112,7 @@ pub enum RawSimulatePayloadError {
     ///
     /// JSON-RPC servers usually report this as invalid params (`-32602`).
     #[error(transparent)]
-    Json(#[from] serde_json::Error),
+    Json(#[from] sonic_rs::Error),
     /// The payload exceeds the block or call limit passed to [`RawSimulatePayload::parse`].
     ///
     /// Servers choose the error code. For example, a server that takes its block limit from its
@@ -126,7 +127,7 @@ fn parse_str<TxReq: DeserializeOwned>(
     max_blocks: usize,
     max_calls: usize,
 ) -> Result<SimulatePayload<TxReq>, RawSimulatePayloadError> {
-    let mut deserializer = serde_json::Deserializer::from_str(input);
+    let mut deserializer = sonic_rs::Deserializer::from_str(input);
     let payload = SimulatePayloadSeed::new(max_blocks, max_calls).deserialize(&mut deserializer)?;
     deserializer.end()?;
     Ok(payload?)
@@ -172,7 +173,7 @@ mod tests {
         input: &str,
         max_blocks: usize,
     ) -> Result<SimulatePayload<TransactionRequest>, RawSimulatePayloadError> {
-        serde_json::from_str::<RawSimulatePayload>(input).unwrap().parse(max_blocks, MAX_CALLS)
+        sonic_rs::from_str::<RawSimulatePayload>(input).unwrap().parse(max_blocks, MAX_CALLS)
     }
 
     #[test]
@@ -203,10 +204,10 @@ mod tests {
     #[test]
     fn preserves_payload_fields() {
         let input = r#"{"blockStateCalls":[{"calls":[{}]}],"traceTransfers":true,"validation":true,"returnFullTransactions":true}"#;
-        let expected = serde_json::from_str::<SimulatePayload<TransactionRequest>>(input).unwrap();
+        let expected = sonic_rs::from_str::<SimulatePayload<TransactionRequest>>(input).unwrap();
         let parsed = parse(input, 1).unwrap();
         assert!(parsed.trace_transfers && parsed.validation && parsed.return_full_transactions);
-        assert_eq!(serde_json::to_value(parsed).unwrap(), serde_json::to_value(expected).unwrap());
+        assert_eq!(sonic_rs::to_value(&parsed).unwrap(), sonic_rs::to_value(&expected).unwrap());
     }
 
     #[test]
@@ -216,54 +217,53 @@ mod tests {
             trace_transfers: true,
             ..Default::default()
         };
-        let original = serde_json::to_value(&payload).unwrap();
-        let wrapped = serde_json::to_value(RawSimulatePayload::from(payload)).unwrap();
+        let original = sonic_rs::to_value(&payload).unwrap();
+        let wrapped = sonic_rs::to_value(&RawSimulatePayload::from(payload)).unwrap();
         assert_eq!(wrapped, original);
     }
 
     #[test]
     fn forwards_raw_payload_without_changing_it() {
         let input = r#"{"blockStateCalls":[{"calls":[{}]}],"validation":true}"#;
-        let wrapped = serde_json::from_str::<RawSimulatePayload>(input).unwrap();
+        let wrapped = sonic_rs::from_str::<RawSimulatePayload>(input).unwrap();
         assert_matches!(&wrapped, RawSimulatePayload::Raw(raw) if raw.get() == input);
-        assert_eq!(serde_json::to_string(&wrapped).unwrap(), input);
+        assert_eq!(sonic_rs::to_string(&wrapped).unwrap(), input);
     }
 
     #[test]
     fn forwards_the_parsed_simulation_fields() {
         let input =
             r#"{"requestMetadata":"metadata","blockStateCalls":[{"calls":[]}],"validation":true}"#;
-        let wrapped: RawSimulatePayload = serde_json::from_str(input).unwrap();
-        assert_eq!(serde_json::to_string(&wrapped).unwrap(), input);
+        let wrapped: RawSimulatePayload = sonic_rs::from_str(input).unwrap();
+        assert_eq!(sonic_rs::to_string(&wrapped).unwrap(), input);
 
-        let forwarded = serde_json::to_value(wrapped.parse(1, 0).unwrap()).unwrap();
+        let forwarded = sonic_rs::to_value(&wrapped.parse(1, 0).unwrap()).unwrap();
         let expected = SimulatePayload::<TransactionRequest> {
             block_state_calls: vec![SimBlock::default()],
             validation: true,
             ..Default::default()
         };
-        assert_eq!(forwarded, serde_json::to_value(expected).unwrap());
+        assert_eq!(forwarded, sonic_rs::to_value(&expected).unwrap());
     }
 
     #[test]
     fn rejects_trailing_input() {
         let input = r#"{"blockStateCalls":[]} {}"#;
         let err = parse_str::<TransactionRequest>(input, 1, 1).unwrap_err();
-        assert_eq!(err.to_string(), "trailing characters at line 1 column 24");
+        assert!(err.to_string().contains("trailing characters"));
         assert_matches!(err, RawSimulatePayloadError::Json(_));
-        assert_eq!(
-            serde_json::from_str::<RawSimulatePayload>(input).unwrap_err().to_string(),
-            "trailing characters at line 1 column 24"
-        );
+        assert!(sonic_rs::from_str::<RawSimulatePayload>(input)
+            .unwrap_err()
+            .to_string()
+            .contains("trailing characters"));
     }
 
     #[test]
     fn reports_invalid_payload_as_json_error() {
         let err = parse(r#"{"blockStateCalls":{}}"#, 1).unwrap_err();
-        assert_eq!(
-            err.to_string(),
-            "invalid type: map, expected an array of simulation blocks at line 1 column 19"
-        );
+        assert!(err
+            .to_string()
+            .starts_with("invalid type: map, expected an array of simulation blocks"));
         assert_matches!(err, RawSimulatePayloadError::Json(_));
     }
 
