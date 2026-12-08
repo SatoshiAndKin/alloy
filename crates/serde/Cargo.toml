@@ -30,6 +30,7 @@ serde_json = { workspace = true, features = ["alloc"] }
 arbitrary = { workspace = true, features = ["derive"], optional = true }
 
 [dev-dependencies]
+sonic-rs.workspace = true
 alloy-primitives = { workspace = true, features = [
     "rand",
     "rlp",

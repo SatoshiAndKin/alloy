@@ -8,15 +8,15 @@
 //!
 //! Human-readable deserializers accept `null`, hex or decimal strings parsed as [`U256`], JSON
 //! integers up to [`u64::MAX`], and geth's unquoted Ethereum mainnet TTD
-//! (`58750000000000000000000`). `serde_json` represents larger JSON numbers as `f64`, so nearby
-//! integer literals that round to the same float are also normalized to that mainnet value; other
-//! numbers outside the `u64` range are rejected.
+//! (`58750000000000000000000`). JSON deserializers can represent larger numbers as `f64`.
+//! Values that round to that mainnet value are normalized. Other numbers outside the `u64` range
+//! are rejected.
 //!
 //! For non-human-readable formats, the default `serde` behavior for `Option<U256>` is used.
 
 use alloy_primitives::U256;
+use core::fmt;
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
-use serde_json::Value;
 
 /// Serializes an optional TTD using the format described in the [module documentation](self).
 pub fn serialize<S>(value: &Option<U256>, serializer: S) -> Result<S::Ok, S::Error>
@@ -45,8 +45,7 @@ where
     D: Deserializer<'de>,
 {
     if deserializer.is_human_readable() {
-        Option::<Value>::deserialize(deserializer)?
-            .map_or_else(|| Ok(None), |value| ttd_from_value::<D>(value).map(Some))
+        Option::<HumanReadableTtd>::deserialize(deserializer).map(|value| value.map(|ttd| ttd.0))
     } else {
         Option::<U256>::deserialize(deserializer)
     }
@@ -60,54 +59,43 @@ where
     deserialize(deserializer)
 }
 
-/// Converts the given [serde_json::Value] into a `U256` value for TTD deserialization.
-fn ttd_from_value<'de, D>(val: Value) -> Result<U256, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let val = match val {
-        Value::Number(num) => num,
-        Value::String(raw) => return raw.parse().map_err(<D::Error as de::Error>::custom),
-        _ => return Err(de::Error::custom("TTD must be a number or string")),
-    };
+struct HumanReadableTtd(U256);
 
-    let num = if let Some(val) = val.as_u64() {
-        U256::from(val)
-    } else if let Some(value) = val.as_f64() {
-        // The ethereum mainnet TTD is 58750000000000000000000, and geth serializes this
-        // without quotes, because that is how golang `big.Int`s marshal in JSON. Numbers
-        // are arbitrary precision in JSON, so this is valid JSON. This number is also
-        // greater than a `u64`.
-        //
-        // Unfortunately, serde_json only supports parsing up to `u64`, resorting to `f64`
-        // once `u64` overflows:
-        // <https://github.com/serde-rs/json/blob/4bc1eaa03a6160593575bc9bc60c94dba4cab1e3/src/de.rs#L1411-L1415>
-        // <https://github.com/serde-rs/json/blob/4bc1eaa03a6160593575bc9bc60c94dba4cab1e3/src/de.rs#L479-L484>
-        // <https://github.com/serde-rs/json/blob/4bc1eaa03a6160593575bc9bc60c94dba4cab1e3/src/de.rs#L102-L108>
-        //
-        // serde_json does have an arbitrary precision feature, but this breaks untagged
-        // enums in serde:
-        // <https://github.com/serde-rs/serde/issues/2230>
-        // <https://github.com/serde-rs/serde/issues/1183>
-        //
-        // To solve this, we use the captured float and return the TTD as a U256 if it's equal.
-        if value == 5.875e22 {
-            U256::from(58750000000000000000000u128)
-        } else {
-            // We could try to convert to a u128 here but there would probably be loss of
-            // precision, so we just return an error.
-            return Err(de::Error::custom(
-                "Deserializing a large non-mainnet TTD is not supported",
-            ));
+impl<'de> Deserialize<'de> for HumanReadableTtd {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct TtdVisitor;
+
+        impl de::Visitor<'_> for TtdVisitor {
+            type Value = HumanReadableTtd;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a TTD number or string")
+            }
+
+            fn visit_str<E: de::Error>(self, value: &str) -> Result<Self::Value, E> {
+                value.parse().map(HumanReadableTtd).map_err(E::custom)
+            }
+
+            fn visit_u64<E: de::Error>(self, value: u64) -> Result<Self::Value, E> {
+                Ok(HumanReadableTtd(U256::from(value)))
+            }
+
+            fn visit_i64<E: de::Error>(self, value: i64) -> Result<Self::Value, E> {
+                self.visit_f64(value as f64)
+            }
+
+            fn visit_f64<E: de::Error>(self, value: f64) -> Result<Self::Value, E> {
+                // Geth writes mainnet TTD as an unquoted integer above the u64 range.
+                if value == 5.875e22 {
+                    Ok(HumanReadableTtd(U256::from(58750000000000000000000u128)))
+                } else {
+                    Err(E::custom("Deserializing a large non-mainnet TTD is not supported"))
+                }
+            }
         }
-    } else {
-        // must be i64 - negative numbers are not supported
-        return Err(de::Error::custom(
-            "Negative TTD values are invalid and will not be deserialized",
-        ));
-    };
 
-    Ok(num)
+        deserializer.deserialize_any(TtdVisitor)
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -115,14 +103,14 @@ mod tests {
     use alloc::{vec, vec::Vec};
     use alloy_primitives::U256;
     use serde::{Deserialize, Serialize};
-    use serde_json::json;
+    use sonic_rs::json;
 
     #[test]
     fn deserialize_ttd() {
         #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
         struct Ttd(#[serde(with = "super")] Option<U256>);
 
-        let deserialized: Vec<Ttd> = serde_json::from_str(
+        let deserialized: Vec<Ttd> = sonic_rs::from_str(
             r#"["",0,"0","0x0",18446744073709551615,58750000000000000000000,"58750000000000000000000","0xC70D808A128D7380000"]"#,
         )
         .unwrap();
@@ -154,7 +142,7 @@ mod tests {
         ];
 
         for test in tests {
-            let str = serde_json::to_string(&test).unwrap();
+            let str = sonic_rs::to_string(&test).unwrap();
             // should be serialized as a decimal number and not a quoted string
             let num = str.parse::<u128>().unwrap();
             assert!(matches!(test, Ttd(Some(ttd)) if ttd == U256::from(num)));
@@ -169,11 +157,11 @@ mod tests {
             Ttd(#[serde(with = "super")] Option<U256>),
         }
         let test = Ttd::Ttd(Some(U256::from(58750000000000000000000u128)));
-        let str = serde_json::to_string(&test).unwrap();
+        let str = sonic_rs::to_string(&test).unwrap();
         // should be serialized as an integer, not a float or a quoted string
         assert_eq!(str, r#"58750000000000000000000"#);
 
-        let deserialized: Ttd = serde_json::from_str(&str).unwrap();
+        let deserialized: Ttd = sonic_rs::from_str(&str).unwrap();
         assert_eq!(deserialized, test);
     }
 
@@ -183,7 +171,7 @@ mod tests {
         struct Ttd(#[serde(with = "super")] Option<U256>);
 
         // Deserialize null as None
-        let deserialized: Ttd = serde_json::from_value(json!(null)).unwrap();
+        let deserialized: Ttd = sonic_rs::from_value(&json!(null)).unwrap();
         assert_eq!(deserialized, Ttd(None));
     }
 
@@ -193,7 +181,7 @@ mod tests {
         struct Ttd(#[serde(with = "super")] Option<U256>);
 
         // Invalid string that cannot be parsed into U256
-        let result: Result<Ttd, _> = serde_json::from_value(json!("invalid_string"));
+        let result: Result<Ttd, _> = sonic_rs::from_value(&json!("invalid_string"));
         assert!(result.is_err());
     }
 
@@ -203,7 +191,7 @@ mod tests {
         struct Ttd(#[serde(with = "super")] Option<U256>);
 
         // Test for a large number not equal to 5.875e22, which should result in an error
-        let result: Result<Ttd, _> = serde_json::from_value(json!(6.0e22));
+        let result: Result<Ttd, _> = sonic_rs::from_value(&json!(6.0e22));
         assert!(result.is_err());
     }
 
@@ -213,7 +201,7 @@ mod tests {
         struct Ttd(#[serde(with = "super")] Option<U256>);
 
         // Test for a negative number which should not be allowed
-        let result: Result<Ttd, _> = serde_json::from_value(json!(-1));
+        let result: Result<Ttd, _> = sonic_rs::from_value(&json!(-1));
         assert!(result.is_err());
     }
 }
