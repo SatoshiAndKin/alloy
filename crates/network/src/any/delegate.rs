@@ -187,7 +187,7 @@ mod tests {
     }
 
     fn unknown() -> UnknownTypedTransaction {
-        serde_json::from_value(serde_json::json!({
+        sonic_rs::from_value(&sonic_rs::json!({
             "type": "0x7e",
             "chainId": "0x1",
             "nonce": "0x2",

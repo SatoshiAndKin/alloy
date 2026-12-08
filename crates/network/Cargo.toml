@@ -39,10 +39,10 @@ auto_impl.workspace = true
 async-trait.workspace = true
 futures-utils-wasm.workspace = true
 serde.workspace = true
-serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+sonic-rs.workspace = true
 
 [features]
 k256 = [

@@ -532,17 +532,17 @@ mod tests {
             )
             .into(),
         );
-        block.other.insert("timestampMillis".to_owned(), serde_json::json!(1_234_567));
+        block.other.insert_value("timestampMillis".into(), 1_234_567).unwrap();
 
         let header = block.into_header_with_other();
 
         assert_eq!(header.hash, B256::ZERO);
-        assert_eq!(header.other.get("timestampMillis"), Some(&serde_json::json!(1_234_567)));
+        assert_eq!(header.other.try_get_deserialized::<u64>("timestampMillis").unwrap(), 1_234_567);
     }
 
     #[test]
     fn preserves_other_fields_when_converting_to_transaction_request() {
-        let tx: AnyRpcTransaction = serde_json::from_value(serde_json::json!({
+        let tx: AnyRpcTransaction = sonic_rs::from_value(&sonic_rs::json!({
             "blockHash": "0x8e38b4dbf6b11fcc3b9dee84fb7986e29ca0a02cecd8977c161ff7333329681e",
             "blockNumber": "0xf4240",
             "hash": "0xe9e91f1ee4b56c0df2e9f06c2b8c27c6076195a88a7b8537ba8313d80e6f124e",
@@ -565,10 +565,7 @@ mod tests {
 
         let req: WithOtherFields<TransactionRequest> = tx.into();
 
-        assert_eq!(
-            req.other.get("tempoFeePayer").and_then(serde_json::Value::as_str),
-            Some("0x1234")
-        );
+        assert_eq!(req.other.try_get_deserialized::<String>("tempoFeePayer").unwrap(), "0x1234");
         assert_eq!(
             req.inner.from,
             Some("0x32be343b94f860124dc4fee278fdcbd38c102d88".parse().unwrap())
@@ -577,7 +574,7 @@ mod tests {
 
     #[test]
     fn deserialize_any_block_with_full_transactions() {
-        let tx: AnyRpcTransaction = serde_json::from_value(serde_json::json!({
+        let tx: AnyRpcTransaction = sonic_rs::from_value(&sonic_rs::json!({
             "blockHash": "0x8e38b4dbf6b11fcc3b9dee84fb7986e29ca0a02cecd8977c161ff7333329681e",
             "blockNumber": "0xf4240",
             "hash": "0xe9e91f1ee4b56c0df2e9f06c2b8c27c6076195a88a7b8537ba8313d80e6f124e",
@@ -604,13 +601,13 @@ mod tests {
             .into(),
         );
 
-        let json = serde_json::to_string(&block).unwrap();
-        assert_eq!(serde_json::from_str::<AnyRpcBlock>(&json).unwrap(), block);
+        let json = sonic_rs::to_string(&block).unwrap();
+        assert_eq!(sonic_rs::from_str::<AnyRpcBlock>(&json).unwrap(), block);
     }
 
     #[test]
     fn preserves_unknown_fields_when_converting_to_transaction_request() {
-        let tx: AnyRpcTransaction = serde_json::from_value(serde_json::json!({
+        let tx: AnyRpcTransaction = sonic_rs::from_value(&sonic_rs::json!({
             "blockHash": "0xef664d656f841b5ad6a2b527b963f1eb48b97d7889d742f6cbff6950388e24cd",
             "blockNumber": "0x73a78fd",
             "from": "0x36bde71c97b33cc4729cf772ae268934f7ab70b2",
@@ -631,15 +628,12 @@ mod tests {
 
         let req: WithOtherFields<TransactionRequest> = tx.into();
 
-        assert_eq!(req.other.get("type").and_then(serde_json::Value::as_u64), Some(0x7e));
+        assert_eq!(req.other.try_get_deserialized::<u8>("type").unwrap(), 0x7e);
         assert_eq!(
-            req.other.get("sourceHash").and_then(serde_json::Value::as_str),
-            Some("0x074adb22f2e6ed9bdd31c52eefc1f050e5db56eb85056450bccd79a6649520b3")
+            req.other.try_get_deserialized::<String>("sourceHash").unwrap(),
+            "0x074adb22f2e6ed9bdd31c52eefc1f050e5db56eb85056450bccd79a6649520b3"
         );
-        assert_eq!(
-            req.other.get("tempoFeePayer").and_then(serde_json::Value::as_str),
-            Some("0x1234")
-        );
+        assert_eq!(req.other.try_get_deserialized::<String>("tempoFeePayer").unwrap(), "0x1234");
         assert_eq!(
             req.inner.from,
             Some("0x36bde71c97b33cc4729cf772ae268934f7ab70b2".parse().unwrap())

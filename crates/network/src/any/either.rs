@@ -63,7 +63,7 @@ impl From<AnyTypedTransaction> for WithOtherFields<TransactionRequest> {
             AnyTypedTransaction::Unknown(tx) => {
                 let ty = tx.ty;
                 let mut fields = tx.into_fields();
-                fields.insert("type".to_string(), serde_json::Value::Number(ty.0.into()));
+                fields.insert_value("type".into(), ty.0).expect("u8 is serializable");
                 Self { inner: Default::default(), other: fields }
             }
         }

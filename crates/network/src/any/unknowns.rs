@@ -323,15 +323,15 @@ mod tests {
     #[test]
     fn create_detection_matches_kind() {
         for (fields, expected) in [
-            (serde_json::json!({}), TxKind::Create),
-            (serde_json::json!({ "to": null }), TxKind::Create),
-            (serde_json::json!({ "to": Address::ZERO }), TxKind::Call(Address::ZERO)),
-            (serde_json::json!({ "to": "not-an-address" }), TxKind::Create),
-            (serde_json::json!({ "to": 42 }), TxKind::Create),
+            (sonic_rs::json!({}), TxKind::Create),
+            (sonic_rs::json!({ "to": null }), TxKind::Create),
+            (sonic_rs::json!({ "to": Address::ZERO }), TxKind::Call(Address::ZERO)),
+            (sonic_rs::json!({ "to": "not-an-address" }), TxKind::Create),
+            (sonic_rs::json!({ "to": 42 }), TxKind::Create),
         ] {
             let tx = UnknownTypedTransaction::new(
                 AnyTxType(0x7e),
-                serde_json::from_value(fields).unwrap(),
+                sonic_rs::from_value(&fields).unwrap(),
             );
             assert_eq!(tx.kind(), expected, "{tx:?}");
             assert_eq!(tx.is_create(), expected.is_create(), "{tx:?}");
@@ -340,7 +340,7 @@ mod tests {
 
     #[test]
     fn equality_ignores_deserialization_cache() {
-        let tx: UnknownTypedTransaction = serde_json::from_value(serde_json::json!({
+        let tx: UnknownTypedTransaction = sonic_rs::from_value(&sonic_rs::json!({
             "type": "0x7e",
             "input": "0x1234",
             "accessList": [],
@@ -360,7 +360,7 @@ mod tests {
         assert_eq!(tx, cold);
 
         let decoded: UnknownTypedTransaction =
-            serde_json::from_str(&serde_json::to_string(&tx).unwrap()).unwrap();
+            sonic_rs::from_str(&sonic_rs::to_string(&tx).unwrap()).unwrap();
         assert_eq!(tx, decoded);
         assert_eq!(
             crate::AnyTypedTransaction::Unknown(tx.clone()),
@@ -380,13 +380,13 @@ mod tests {
         assert_ne!(tx, different_type);
 
         let mut different_fields = tx.clone();
-        different_fields.fields_mut().insert("nonce".into(), serde_json::json!("0x1"));
+        different_fields.fields_mut().insert_value("nonce".into(), "0x1").unwrap();
         assert_ne!(tx, different_fields);
     }
 
     #[test]
     fn field_mutation_invalidates_deserialization_cache() {
-        let mut tx: UnknownTypedTransaction = serde_json::from_value(serde_json::json!({
+        let mut tx: UnknownTypedTransaction = sonic_rs::from_value(&sonic_rs::json!({
             "type": "0x7e",
             "input": "0x1234",
             "accessList": [],
@@ -400,7 +400,7 @@ mod tests {
         assert!(tx.blob_versioned_hashes().unwrap().is_empty());
         assert!(tx.authorization_list().unwrap().is_empty());
 
-        let replacement = serde_json::json!({
+        let replacement = sonic_rs::json!({
             "type": "0x7e",
             "input": "0x5678",
             "accessList": [{ "address": Address::ZERO, "storageKeys": [B256::ZERO] }],
@@ -414,8 +414,7 @@ mod tests {
                 "s": "0x1"
             }],
         });
-        let expected: UnknownTypedTransaction =
-            serde_json::from_value(replacement.clone()).unwrap();
+        let expected: UnknownTypedTransaction = sonic_rs::from_value(&replacement).unwrap();
         *tx.fields_mut() = expected.fields().clone();
 
         assert_eq!(tx.input().as_ref(), &[0x56, 0x78]);
@@ -426,7 +425,7 @@ mod tests {
         assert_eq!(tx.blob_versioned_hashes(), expected.blob_versioned_hashes());
         assert_eq!(tx.authorization_list(), expected.authorization_list());
         assert_eq!(tx, expected);
-        assert_eq!(serde_json::to_value(&tx).unwrap(), replacement);
+        assert_eq!(sonic_rs::to_value(&tx).unwrap(), replacement);
 
         tx.fields_mut().clear();
         assert!(tx.input().is_empty());
@@ -438,7 +437,7 @@ mod tests {
     #[test]
     fn test_serde_anytype() {
         let ty = AnyTxType(126);
-        assert_eq!(serde_json::to_string(&ty).unwrap(), "\"0x7e\"");
+        assert_eq!(sonic_rs::to_string(&ty).unwrap(), "\"0x7e\"");
     }
 
     #[test]
@@ -464,7 +463,7 @@ mod tests {
             "value": "0x0"
         }"#;
 
-        let tx: AnyRpcTransaction = serde_json::from_str(input).unwrap();
+        let tx: AnyRpcTransaction = sonic_rs::from_str(input).unwrap();
 
         let AnyTxEnvelope::Unknown(inner) = tx.inner.inner.inner().clone() else {
             panic!("expected unknown envelope");
@@ -479,7 +478,7 @@ mod tests {
         assert_eq!(inner.nonce(), 475232);
 
         let roundrip_tx: AnyRpcTransaction =
-            serde_json::from_str(&serde_json::to_string(&tx).unwrap()).unwrap();
+            sonic_rs::from_str(&sonic_rs::to_string(&tx).unwrap()).unwrap();
 
         assert_eq!(tx, roundrip_tx);
     }
@@ -487,7 +486,7 @@ mod tests {
     /// <https://github.com/alloy-rs/alloy/issues/2842>
     #[test]
     fn gas_price_saturation() {
-        let tx_json_with_saturate = serde_json::json!({
+        let tx_json_with_saturate = sonic_rs::json!({
             "type": "0x78",
             "nonce": "0x1",
             // A gas price larger than u128::MAX.
@@ -499,11 +498,11 @@ mod tests {
             "from": "0x0000000000000000000000000000000000000000"
         });
         let tx: alloy_rpc_types_eth::Transaction<UnknownTypedTransaction> =
-            serde_json::from_value(tx_json_with_saturate).unwrap();
+            sonic_rs::from_value(&tx_json_with_saturate).unwrap();
         assert!(tx.inner.gas_price().is_none());
         assert_eq!(tx.effective_gas_price, Some(u128::MAX));
 
-        let tx_json_no_saturate = serde_json::json!({
+        let tx_json_no_saturate = sonic_rs::json!({
             "type": "0x78",
             "nonce": "0x1",
             // A normal gas price.
@@ -515,7 +514,7 @@ mod tests {
             "from": "0x0000000000000000000000000000000000000000"
         });
         let tx: alloy_rpc_types_eth::Transaction<UnknownTypedTransaction> =
-            serde_json::from_value(tx_json_no_saturate).unwrap();
+            sonic_rs::from_value(&tx_json_no_saturate).unwrap();
         assert!(tx.inner.gas_price().is_some_and(|g| g == 1_000_000_000));
         assert!(tx.effective_gas_price.is_some_and(|g| g == 1_000_000_000));
     }
