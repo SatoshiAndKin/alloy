@@ -183,14 +183,16 @@ c-kzg.opt-level = 3
 secp256k1-sys.opt-level = 3
 
 [patch.crates-io]
+criterion = { git = "https://github.com/SatoshiAndKin/criterion.rs.git", rev = "a7d53139cb11a50bce439b0d61e76ccd6fb914c7" }
+eth-keystore = { git = "https://github.com/SatoshiAndKin/eth-keystore-rs.git", rev = "66a4c5e6ec863650f3dc96081987bd4967c1e42a" }
 # Keep Alloy Core types and macros on one revision.
-alloy-core = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
-alloy-dyn-abi = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
-alloy-json-abi = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
-alloy-primitives = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
-alloy-sol-macro = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
-alloy-sol-macro-expander = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
-alloy-sol-macro-input = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
-alloy-sol-type-parser = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
-alloy-sol-types = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
-syn-solidity = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "9c0f5b6850f009eca54b50cdd54eb7256e28f138" }
+alloy-core = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "3b5d94f3c5599b514eb65bf7fbcc0e76fab8aa17" }
+alloy-dyn-abi = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "3b5d94f3c5599b514eb65bf7fbcc0e76fab8aa17" }
+alloy-json-abi = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "3b5d94f3c5599b514eb65bf7fbcc0e76fab8aa17" }
+alloy-primitives = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "3b5d94f3c5599b514eb65bf7fbcc0e76fab8aa17" }
+alloy-sol-macro = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "3b5d94f3c5599b514eb65bf7fbcc0e76fab8aa17" }
+alloy-sol-macro-expander = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "3b5d94f3c5599b514eb65bf7fbcc0e76fab8aa17" }
+alloy-sol-macro-input = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "3b5d94f3c5599b514eb65bf7fbcc0e76fab8aa17" }
+alloy-sol-type-parser = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "3b5d94f3c5599b514eb65bf7fbcc0e76fab8aa17" }
+alloy-sol-types = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "3b5d94f3c5599b514eb65bf7fbcc0e76fab8aa17" }
+syn-solidity = { git = "https://github.com/SatoshiAndKin/alloy-core.git", rev = "3b5d94f3c5599b514eb65bf7fbcc0e76fab8aa17" }
