@@ -1681,6 +1681,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "std")]
     #[test]
     fn parse_extra_fields() {
         let geth_genesis = r#"

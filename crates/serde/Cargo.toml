@@ -49,5 +49,5 @@ similar-asserts.workspace = true
 
 [features]
 default = ["std"]
-std = ["alloy-primitives/std", "serde/std", "dep:sonic-rs", "dep:getrandom"]
+std = ["alloy-primitives/std", "serde/std", "dep:sonic-rs", "dep:getrandom", "getrandom?/std"]
 arbitrary = ["dep:arbitrary", "alloy-primitives/arbitrary", "std"]
