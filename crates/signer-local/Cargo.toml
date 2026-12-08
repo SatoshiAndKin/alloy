@@ -46,7 +46,8 @@ coins-bip39 = { version = "0.14", default-features = false, features = [
 ], optional = true }
 
 # yubi
-yubihsm = { version = "0.42", features = [
+yubihsm = { version = "0.42", default-features = false, features = [
+    "passwords",
     "secp256k1",
     "http",
     "usb",
@@ -71,7 +72,7 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 # need to enable features for tests
-yubihsm = { version = "0.42", features = ["mockhsm"] }
+yubihsm = { version = "0.42", default-features = false, features = ["mockhsm", "passwords"] }
 
 [features]
 zeroize = ["dep:zeroize"]
