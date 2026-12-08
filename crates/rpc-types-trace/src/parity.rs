@@ -773,8 +773,8 @@ pub struct StorageDelta {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::{json, Value};
     use similar_asserts::assert_eq;
+    use sonic_rs::{json, JsonValueTrait as _, Value};
     use std::str::FromStr;
 
     #[test]
@@ -832,8 +832,8 @@ mod tests {
             "traceAddress": [],
             "type": "call"
         }"#;
-        let val = serde_json::from_str::<TransactionTrace>(s).unwrap();
-        serde_json::to_value(val).unwrap();
+        let val = sonic_rs::from_str::<TransactionTrace>(s).unwrap();
+        sonic_rs::to_value(&val).unwrap();
     }
 
     #[test]
@@ -853,18 +853,18 @@ mod tests {
             "traceAddress": [],
             "type": "suicide"
         }"#;
-        let val = serde_json::from_str::<TransactionTrace>(input).unwrap();
+        let val = sonic_rs::from_str::<TransactionTrace>(input).unwrap();
         assert!(val.action.is_selfdestruct());
 
-        let json = serde_json::to_value(val.clone()).unwrap();
-        let expect = serde_json::from_str::<serde_json::Value>(input).unwrap();
+        let json = sonic_rs::to_value(&val).unwrap();
+        let expect = sonic_rs::from_str::<sonic_rs::Value>(input).unwrap();
         assert_eq!(json, expect);
-        let s = serde_json::to_string(&val).unwrap();
-        let json = serde_json::from_str::<serde_json::Value>(&s).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
+        let json = sonic_rs::from_str::<sonic_rs::Value>(&s).unwrap();
         assert_eq!(json, expect);
 
         let input = input.replace("suicide", "selfdestruct");
-        let val = serde_json::from_str::<TransactionTrace>(&input).unwrap();
+        let val = sonic_rs::from_str::<TransactionTrace>(&input).unwrap();
         assert!(val.action.is_selfdestruct());
     }
 
@@ -877,12 +877,12 @@ mod tests {
                 value: U256::from(2),
             }
             .into_localized_trace(BlockNumHash::new(35, B256::with_last_byte(2)));
-            let value = serde_json::to_value(&trace).unwrap();
-            assert_eq!(value.get("transactionHash"), Some(&Value::Null));
-            assert_eq!(value.get("transactionPosition"), Some(&Value::Null));
+            let value = sonic_rs::to_value(&trace).unwrap();
+            assert_eq!(value.get("transactionHash"), Some(&Value::new_null()));
+            assert_eq!(value.get("transactionPosition"), Some(&Value::new_null()));
             assert_eq!(value["type"], "reward");
             assert_eq!(value["blockNumber"], 35);
-            assert_eq!(serde_json::from_value::<LocalizedTransactionTrace>(value).unwrap(), trace);
+            assert_eq!(sonic_rs::from_value::<LocalizedTransactionTrace>(&value).unwrap(), trace);
         }
     }
 
@@ -992,8 +992,8 @@ mod tests {
         ];
 
         for (i, test_case) in test_cases.iter().enumerate() {
-            let serialized = serde_json::to_string(&test_case.trace).unwrap();
-            let actual_json: Value = serde_json::from_str(&serialized).unwrap();
+            let serialized = sonic_rs::to_string(&test_case.trace).unwrap();
+            let actual_json: Value = sonic_rs::from_str(&serialized).unwrap();
 
             assert_eq!(
                 actual_json, test_case.expected_json,
@@ -1027,9 +1027,9 @@ mod tests {
   "type": "call"
 }"#;
 
-        let trace: LocalizedTransactionTrace = serde_json::from_str(reference_data).unwrap();
+        let trace: LocalizedTransactionTrace = sonic_rs::from_str(reference_data).unwrap();
         assert!(trace.trace.action.is_call());
-        let serialized = serde_json::to_string_pretty(&trace).unwrap();
+        let serialized = sonic_rs::to_string_pretty(&trace).unwrap();
         assert_eq!(serialized, reference_data);
     }
 
@@ -1054,9 +1054,9 @@ mod tests {
   "type": "suicide"
 }"#;
 
-        let trace: LocalizedTransactionTrace = serde_json::from_str(reference_data).unwrap();
+        let trace: LocalizedTransactionTrace = sonic_rs::from_str(reference_data).unwrap();
         assert!(trace.trace.action.is_selfdestruct());
-        let serialized = serde_json::to_string_pretty(&trace).unwrap();
+        let serialized = sonic_rs::to_string_pretty(&trace).unwrap();
         assert_eq!(serialized, reference_data);
     }
 
@@ -1074,14 +1074,14 @@ mod tests {
             ..Default::default()
         };
 
-        let serialized = serde_json::to_string(&trace).unwrap();
-        let deserialized: serde_json::Value = serde_json::from_str(&serialized).unwrap();
+        let serialized = sonic_rs::to_string(&trace).unwrap();
+        let deserialized: sonic_rs::Value = sonic_rs::from_str(&serialized).unwrap();
 
-        assert_eq!(deserialized["result"], serde_json::Value::Null);
-        assert!(deserialized.as_object().unwrap().contains_key("result"));
-        assert!(!deserialized.as_object().unwrap().contains_key("error"));
+        assert_eq!(deserialized["result"], sonic_rs::Value::new_null());
+        assert!(deserialized.get("result").is_some());
+        assert!(deserialized.get("error").is_none());
 
-        let deserialized_trace: TransactionTrace = serde_json::from_str(&serialized).unwrap();
+        let deserialized_trace: TransactionTrace = sonic_rs::from_str(&serialized).unwrap();
         assert_eq!(deserialized_trace.result, None);
     }
 
@@ -1089,14 +1089,14 @@ mod tests {
     fn test_transaction_trace_error_result() {
         let trace = TransactionTrace { error: Some("Reverted".to_string()), ..Default::default() };
 
-        let serialized = serde_json::to_string(&trace).unwrap();
-        let deserialized: serde_json::Value = serde_json::from_str(&serialized).unwrap();
+        let serialized = sonic_rs::to_string(&trace).unwrap();
+        let deserialized: sonic_rs::Value = sonic_rs::from_str(&serialized).unwrap();
 
-        assert_eq!(deserialized["result"], serde_json::Value::Null);
-        assert!(deserialized.as_object().unwrap().contains_key("result"));
-        assert!(deserialized.as_object().unwrap().contains_key("error"));
+        assert_eq!(deserialized["result"], sonic_rs::Value::new_null());
+        assert!(deserialized.get("result").is_some());
+        assert!(deserialized.get("error").is_some());
 
-        let deserialized_trace: TransactionTrace = serde_json::from_str(&serialized).unwrap();
+        let deserialized_trace: TransactionTrace = sonic_rs::from_str(&serialized).unwrap();
         assert_eq!(deserialized_trace.result, None);
     }
 
@@ -1123,22 +1123,21 @@ mod tests {
   "vmTrace": null,
   "transactionHash": "0xe56a5e7455c45b1842b35dbcab9d024b21870ee59820525091e183b573b4f9eb"
 }"#;
-        let trace =
-            serde_json::from_str::<TraceResultsWithTransactionHash>(reference_data).unwrap();
+        let trace = sonic_rs::from_str::<TraceResultsWithTransactionHash>(reference_data).unwrap();
         assert_eq!(trace.full_trace.output, Bytes::default());
     }
 
     #[test]
     fn test_call_output_missing_output_field() {
         let json = r#"{ "gasUsed": "0x0" }"#;
-        let parsed: CallOutput = serde_json::from_str(json).unwrap();
+        let parsed: CallOutput = sonic_rs::from_str(json).unwrap();
         assert_eq!(parsed.output, Bytes::default());
     }
 
     #[test]
     fn test_trace_output_call_missing_or_null_output_field() {
         for json in [r#"{ "gasUsed": "0x0" }"#, r#"{ "gasUsed": "0x0", "output": null }"#] {
-            let parsed: TraceOutput = serde_json::from_str(json).unwrap();
+            let parsed: TraceOutput = sonic_rs::from_str(json).unwrap();
             let call = parsed.as_call().unwrap();
             assert_eq!(call.gas_used, 0);
             assert_eq!(call.output, Bytes::default());
@@ -1152,7 +1151,7 @@ mod tests {
             "code": "0x6080",
             "gasUsed": "0x10"
         }"#;
-        let parsed: TraceOutput = serde_json::from_str(json).unwrap();
+        let parsed: TraceOutput = sonic_rs::from_str(json).unwrap();
         match parsed {
             TraceOutput::Create(_) => {}
             TraceOutput::Call(_) => panic!("CreateOutput JSON deserialized as Call variant"),
@@ -1165,14 +1164,14 @@ mod tests {
             "address": "0x0000000000000000000000000000000000000001",
             "gasUsed": "0x10"
         }"#;
-        let err = serde_json::from_str::<TraceOutput>(missing_code).unwrap_err().to_string();
+        let err = sonic_rs::from_str::<TraceOutput>(missing_code).unwrap_err().to_string();
         assert!(err.contains("code"), "{err}");
 
         let missing_address = r#"{
             "code": "0x6080",
             "gasUsed": "0x10"
         }"#;
-        let err = serde_json::from_str::<TraceOutput>(missing_address).unwrap_err().to_string();
+        let err = sonic_rs::from_str::<TraceOutput>(missing_address).unwrap_err().to_string();
         assert!(err.contains("address"), "{err}");
     }
 }

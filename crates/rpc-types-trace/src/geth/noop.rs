@@ -20,6 +20,6 @@ mod tests {
         opts.tracing_options.tracer =
             Some(GethDebugTracerType::BuiltInTracer(GethDebugBuiltInTracerType::NoopTracer));
 
-        assert_eq!(serde_json::to_string(&opts).unwrap(), r#"{"tracer":"noopTracer"}"#);
+        assert_eq!(sonic_rs::to_string(&opts).unwrap(), r#"{"tracer":"noopTracer"}"#);
     }
 }

@@ -1,5 +1,7 @@
 //! Geth tracing types.
 
+use sonic_rs::JsonValueTrait;
+
 use crate::geth::{
     call::FlatCallFrame,
     erc7562::{Erc7562Config, Erc7562Frame},
@@ -228,7 +230,7 @@ pub enum GethTrace {
     /// The response for mux tracer
     MuxTracer(MuxFrame),
     /// Any other trace response, such as custom javascript response objects
-    JS(serde_json::Value),
+    JS(sonic_rs::Value),
 }
 
 macro_rules! geth_trace_frames {
@@ -299,8 +301,8 @@ impl GethTrace {
         matches!(self, Self::JS(_))
     }
 
-    /// Try to convert the inner tracer to [serde_json::Value]
-    pub fn try_into_json_value(self) -> Result<serde_json::Value, UnexpectedTracerError> {
+    /// Try to convert the inner tracer to [sonic_rs::Value]
+    pub fn try_into_json_value(self) -> Result<sonic_rs::Value, UnexpectedTracerError> {
         match self {
             Self::JS(inner) => Ok(inner),
             _ => Err(UnexpectedTracerError(self)),
@@ -416,11 +418,11 @@ impl From<GethDebugBuiltInTracerType> for GethDebugTracerType {
 
 /// Configuration of the tracer
 ///
-/// This is a simple wrapper around serde_json::Value.
+/// This is a simple wrapper around sonic_rs::Value.
 /// with helpers for deserializing tracer configs.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
-pub struct GethDebugTracerConfig(pub serde_json::Value);
+pub struct GethDebugTracerConfig(pub sonic_rs::Value);
 
 // === impl GethDebugTracerConfig ===
 
@@ -431,18 +433,18 @@ impl GethDebugTracerConfig {
     }
 
     /// Consumes the config and tries to deserialize it into the given type.
-    pub fn from_value<T: DeserializeOwned>(self) -> Result<T, serde_json::Error> {
-        serde_json::from_value(self.0)
+    pub fn from_value<T: DeserializeOwned>(self) -> Result<T, sonic_rs::Error> {
+        sonic_rs::from_value(&self.0)
     }
 
     /// Returns the raw json value
-    pub fn into_json(self) -> serde_json::Value {
+    pub fn into_json(self) -> sonic_rs::Value {
         self.0
     }
 }
 
-impl From<serde_json::Value> for GethDebugTracerConfig {
-    fn from(value: serde_json::Value) -> Self {
+impl From<sonic_rs::Value> for GethDebugTracerConfig {
+    fn from(value: sonic_rs::Value) -> Self {
         Self(value)
     }
 }
@@ -455,7 +457,7 @@ macro_rules! tracer_configs {
                     "Deserializes the config into a [`", stringify!($config),
                     "`], returning the default if it is null."
                 )]
-                pub fn $into(self) -> Result<$config, serde_json::Error> {
+                pub fn $into(self) -> Result<$config, sonic_rs::Error> {
                     config_or_default(self.0)
                 }
             )+
@@ -464,7 +466,7 @@ macro_rules! tracer_configs {
         $(
             impl From<$config> for GethDebugTracerConfig {
                 fn from(value: $config) -> Self {
-                    Self(serde_json::to_value(value).expect("is serializable"))
+                    Self(sonic_rs::to_value(&value).expect("is serializable"))
                 }
             }
         )+
@@ -480,12 +482,12 @@ tracer_configs! {
 }
 
 fn config_or_default<T: DeserializeOwned + Default>(
-    value: serde_json::Value,
-) -> Result<T, serde_json::Error> {
+    value: sonic_rs::Value,
+) -> Result<T, sonic_rs::Error> {
     if value.is_null() {
         return Ok(T::default());
     }
-    serde_json::from_value(value)
+    sonic_rs::from_value(&value)
 }
 
 /// Bindings for additional `debug_traceTransaction` options
@@ -616,7 +618,7 @@ impl GethDebugTracingOptions {
             }
             _ => None,
         };
-        config.and_then(|config| config.get("withLog")).and_then(serde_json::Value::as_bool)
+        config.and_then(|config| config.get("withLog")).and_then(|value| value.as_bool())
             == Some(true)
     }
 }
@@ -875,8 +877,8 @@ mod tests {
         };
 
         assert_eq!(
-            serde_json::to_value(result).unwrap(),
-            serde_json::json!({
+            sonic_rs::to_value(&result).unwrap(),
+            sonic_rs::json!({
                 "block": "0x2",
                 "hash": block_hash,
                 "traces": [
@@ -896,14 +898,14 @@ mod tests {
   "structLogs": []
 }"#;
 
-        let frame = serde_json::from_str::<DefaultFrame>(raw).unwrap();
+        let frame = sonic_rs::from_str::<DefaultFrame>(raw).unwrap();
         assert_eq!(frame, DefaultFrame::default());
     }
 
     #[test]
     fn test_tracer_config() {
         let s = "{\"tracer\": \"callTracer\"}";
-        let opts = serde_json::from_str::<GethDebugTracingOptions>(s).unwrap();
+        let opts = sonic_rs::from_str::<GethDebugTracingOptions>(s).unwrap();
         assert_eq!(
             opts.tracer,
             Some(GethDebugTracerType::BuiltInTracer(GethDebugBuiltInTracerType::CallTracer))
@@ -948,15 +950,15 @@ mod tests {
     #[test]
     fn serde_default_frame() {
         let input = include_str!("../../test_data/default/structlogs_01.json");
-        let _frame: DefaultFrame = serde_json::from_str(input).unwrap();
+        let _frame: DefaultFrame = sonic_rs::from_str(input).unwrap();
     }
 
     #[test]
     fn test_serialize_storage_map() {
         let s = r#"{"pc":3349,"op":"SLOAD","gas":23959,"gasCost":2100,"depth":1,"stack":[],"memory":[],"storage":{"0x6693dabf5ec7ab1a0d1c5bc58451f85d5e44d504c9ffeb75799bfdb61aa2997a":"0x0000000000000000000000000000000000000000000000000000000000000000"}}"#;
-        let log: StructLog = serde_json::from_str(s).unwrap();
-        let val = serde_json::to_value(&log).unwrap();
-        let input = serde_json::from_str::<serde_json::Value>(s).unwrap();
+        let log: StructLog = sonic_rs::from_str(s).unwrap();
+        let val = sonic_rs::to_value(&log).unwrap();
+        let input = sonic_rs::from_str::<sonic_rs::Value>(s).unwrap();
         assert_eq!(input, val);
     }
 
@@ -974,7 +976,7 @@ mod tests {
             },
             "txHash": "0x7cc741c553d4098f319c894d9db208999ca49ee1b5c53f6a9992e687cbffb69e"
         }"#;
-        let result: TraceResult = serde_json::from_str(s).unwrap();
+        let result: TraceResult = sonic_rs::from_str(s).unwrap();
         let hash = result.tx_hash().unwrap();
         assert_eq!(
             hash,
@@ -983,16 +985,16 @@ mod tests {
                 .unwrap()
         );
 
-        let de = serde_json::to_value(&result).unwrap();
-        let val = serde_json::from_str::<serde_json::Value>(s).unwrap();
+        let de = sonic_rs::to_value(&result).unwrap();
+        let val = sonic_rs::from_str::<sonic_rs::Value>(s).unwrap();
         assert_eq!(val, de);
     }
 
     // <https://github.com/paradigmxyz/reth/issues/16289>
     #[test]
-    fn test_deserde_json_debug_trace_call_json_tracer() {
+    fn test_deserialize_debug_trace_call_json_tracer() {
         let s = include_str!("../../test_data/call_tracer/json-call-tracer16289.json");
-        let opts: GethDebugTracingCallOptions = serde_json::from_str(s).unwrap();
+        let opts: GethDebugTracingCallOptions = sonic_rs::from_str(s).unwrap();
         assert!(opts.tracing_options.tracer.unwrap().is_js());
     }
 
@@ -1001,7 +1003,7 @@ mod tests {
         let s = r#"{
       "tracer": "{fault: function(log) {}, step: function(log) { const memToHex = mem => mem.reduce((s, byte) => s + byte.toString(16).padStart(2, '0'), ''); }, result: function() { return this.data; }}"
       }"#;
-        let _tracer = serde_json::from_str::<GethDebugTracingOptions>(s).unwrap();
+        let _tracer = sonic_rs::from_str::<GethDebugTracingOptions>(s).unwrap();
     }
 
     #[test]
@@ -1023,9 +1025,9 @@ mod tests {
             tx_index: None,
         };
 
-        let s = serde_json::to_string(&opts).unwrap();
+        let s = sonic_rs::to_string(&opts).unwrap();
         assert_eq!(s, r#"{"enableReturnData":true,"tracer":"prestateTracer"}"#);
-        let from_json = serde_json::from_str::<GethDebugTracingCallOptions>(&s).unwrap();
+        let from_json = sonic_rs::from_str::<GethDebugTracingCallOptions>(&s).unwrap();
         assert_eq!(opts, from_json);
     }
 
@@ -1048,7 +1050,7 @@ mod tests {
         ]
     ]"#;
 
-        let traces = serde_json::from_str::<Vec<Vec<GethTrace>>>(s).unwrap();
+        let traces = sonic_rs::from_str::<Vec<Vec<GethTrace>>>(s).unwrap();
         assert!(traces[0][0].is_pre_state());
     }
 
@@ -1062,7 +1064,7 @@ mod tests {
         "disableStorage": true
       }
     }"#;
-        let opts: GethDebugTracingOptions = serde_json::from_str(s).unwrap();
+        let opts: GethDebugTracingOptions = sonic_rs::from_str(s).unwrap();
         assert_eq!(
             opts.tracer,
             Some(GethDebugTracerType::BuiltInTracer(GethDebugBuiltInTracerType::PreStateTracer))
@@ -1078,18 +1080,18 @@ mod tests {
     fn records_call_logs() {
         for tracer in ["callTracer", "erc7562Tracer", "muxTracer"] {
             for (config, expected) in [
-                (serde_json::json!({ "withLog": true }), true),
-                (serde_json::json!({ "withLog": false }), false),
-                (serde_json::json!({ "withLog": "true" }), false),
-                (serde_json::json!({}), false),
-                (serde_json::Value::Null, false),
+                (sonic_rs::json!({ "withLog": true }), true),
+                (sonic_rs::json!({ "withLog": false }), false),
+                (sonic_rs::json!({ "withLog": "true" }), false),
+                (sonic_rs::json!({}), false),
+                (sonic_rs::Value::new_null(), false),
             ] {
                 let config = if tracer == "muxTracer" {
-                    serde_json::json!({ "callTracer": config })
+                    sonic_rs::json!({ "callTracer": config })
                 } else {
                     config
                 };
-                let opts = serde_json::from_value::<GethDebugTracingOptions>(serde_json::json!({
+                let opts = sonic_rs::from_value::<GethDebugTracingOptions>(&sonic_rs::json!({
                     "tracer": tracer,
                     "tracerConfig": config,
                 }))
@@ -1099,17 +1101,17 @@ mod tests {
         }
 
         for options in [
-            serde_json::json!({}),
-            serde_json::json!({ "tracerConfig": { "withLog": true } }),
-            serde_json::json!({ "tracer": "prestateTracer", "tracerConfig": { "withLog": true } }),
-            serde_json::json!({ "tracer": "customTracer", "tracerConfig": { "withLog": true } }),
-            serde_json::json!({ "tracer": "muxTracer" }),
-            serde_json::json!({ "tracer": "muxTracer", "tracerConfig": { "withLog": true } }),
-            serde_json::json!({ "tracer": "muxTracer", "tracerConfig": {
+            sonic_rs::json!({}),
+            sonic_rs::json!({ "tracerConfig": { "withLog": true } }),
+            sonic_rs::json!({ "tracer": "prestateTracer", "tracerConfig": { "withLog": true } }),
+            sonic_rs::json!({ "tracer": "customTracer", "tracerConfig": { "withLog": true } }),
+            sonic_rs::json!({ "tracer": "muxTracer" }),
+            sonic_rs::json!({ "tracer": "muxTracer", "tracerConfig": { "withLog": true } }),
+            sonic_rs::json!({ "tracer": "muxTracer", "tracerConfig": {
                 "prestateTracer": { "withLog": true }
             } }),
         ] {
-            let opts = serde_json::from_value::<GethDebugTracingOptions>(options).unwrap();
+            let opts = sonic_rs::from_value::<GethDebugTracingOptions>(&options).unwrap();
             assert!(!opts.records_call_logs(), "{opts:?}");
         }
     }

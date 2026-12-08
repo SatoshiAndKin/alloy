@@ -143,7 +143,7 @@ mod tests {
         opts.tracing_options.tracer =
             Some(GethDebugTracerType::BuiltInTracer(GethDebugBuiltInTracerType::Erc7562Tracer));
 
-        assert_eq!(serde_json::to_string(&opts).unwrap(), r#"{"tracer":"erc7562Tracer"}"#);
+        assert_eq!(sonic_rs::to_string(&opts).unwrap(), r#"{"tracer":"erc7562Tracer"}"#);
     }
 
     #[test]
@@ -179,7 +179,7 @@ mod tests {
         }
         "#;
 
-        let trace: Erc7562Frame = serde_json::from_str(trace).unwrap();
+        let trace: Erc7562Frame = sonic_rs::from_str(trace).unwrap();
 
         assert_eq!(trace.accessed_slots.reads.len(), 1);
         assert_eq!(trace.accessed_slots.writes.len(), 1);
@@ -347,7 +347,7 @@ mod tests {
           }
         "#;
 
-        let trace: Erc7562Frame = serde_json::from_str(trace).unwrap();
+        let trace: Erc7562Frame = sonic_rs::from_str(trace).unwrap();
 
         assert_eq!(trace.accessed_slots.reads.len(), 3);
         assert_eq!(trace.accessed_slots.writes.len(), 3);
@@ -361,7 +361,7 @@ mod tests {
 
     #[test]
     fn test_deserialize_erc7562_selfdestruct_frame() {
-        let frame: CallFrameType = serde_json::from_str(r#""SELFDESTRUCT""#).unwrap();
+        let frame: CallFrameType = sonic_rs::from_str(r#""SELFDESTRUCT""#).unwrap();
         assert_eq!(frame, CallFrameType::SelfDestruct);
     }
 }

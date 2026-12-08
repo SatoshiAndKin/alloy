@@ -261,15 +261,15 @@ impl TraceFilterMatcher {
 mod tests {
     use super::*;
     use alloy_primitives::{Bytes, B256, U256};
-    use serde_json::json;
     use similar_asserts::assert_eq;
+    use sonic_rs::{json, JsonValueTrait as _};
 
     #[test]
     fn default_filter_intersects_address_lists() {
         let from = Address::with_last_byte(1);
         let to = Address::with_last_byte(2);
         let other = Address::with_last_byte(3);
-        let filter: TraceFilter = serde_json::from_value(json!({
+        let filter: TraceFilter = sonic_rs::from_value(&json!({
             "fromAddress": [from, other],
             "toAddress": [to, other],
         }))
@@ -305,7 +305,7 @@ mod tests {
             ..Default::default()
         };
         for (mode, expected) in [("union", true), ("intersection", false)] {
-            let filter: TraceFilter = serde_json::from_value(json!({
+            let filter: TraceFilter = sonic_rs::from_value(&json!({
                 "fromAddress": [from], "toAddress": [to], "mode": mode,
             }))
             .unwrap();
@@ -316,7 +316,7 @@ mod tests {
     #[test]
     fn null_members_are_omitted() {
         let omitted = TraceFilter::default().from_block(2).to_block(5);
-        let filter: TraceFilter = serde_json::from_value(json!({
+        let filter: TraceFilter = sonic_rs::from_value(&json!({
             "fromBlock": "0x2",
             "toBlock": "0x5",
             "fromAddress": null,
@@ -339,7 +339,7 @@ mod tests {
             "count",
             "blockHash",
         ] {
-            let filter: TraceFilter = serde_json::from_value(json!({ member: null })).unwrap();
+            let filter: TraceFilter = sonic_rs::from_value(&json!({ member: null })).unwrap();
             assert_eq!(filter, TraceFilter::default(), "{member}");
         }
     }
@@ -357,14 +357,14 @@ mod tests {
             json!({ "blockHash": { "blockHash": B256::ZERO } }),
             json!({ "blockHash": 1 }),
         ] {
-            assert!(serde_json::from_value::<TraceFilter>(filter.clone()).is_err(), "{filter}");
+            assert!(sonic_rs::from_value::<TraceFilter>(&filter).is_err(), "{filter}");
         }
     }
 
     #[test]
     fn block_hash_selects_block() {
         let hash = B256::with_last_byte(0xab);
-        let filter: TraceFilter = serde_json::from_value(json!({
+        let filter: TraceFilter = sonic_rs::from_value(&json!({
             "blockHash": hash,
             "fromAddress": [Address::ZERO],
             "after": 1,
@@ -381,10 +381,10 @@ mod tests {
         );
         assert_eq!(filter.block_option(), Ok(TraceFilterBlockOption::AtBlockHash(hash)));
 
-        let json = serde_json::to_value(TraceFilter::default().block_hash(hash)).unwrap();
+        let json = sonic_rs::to_value(&TraceFilter::default().block_hash(hash)).unwrap();
         assert_eq!(json["blockHash"], json!(hash));
-        assert_eq!(serde_json::from_value::<TraceFilter>(json).unwrap().block_hash, Some(hash));
-        assert!(serde_json::to_value(TraceFilter::default()).unwrap().get("blockHash").is_none());
+        assert_eq!(sonic_rs::from_value::<TraceFilter>(&json).unwrap().block_hash, Some(hash));
+        assert!(sonic_rs::to_value(&TraceFilter::default()).unwrap().get("blockHash").is_none());
     }
 
     #[test]
@@ -395,7 +395,7 @@ mod tests {
             json!({ "blockHash": hash, "toBlock": "0x2" }),
             json!({ "blockHash": hash, "fromBlock": "0x2", "toBlock": "0x2" }),
         ] {
-            let filter: TraceFilter = serde_json::from_value(filter).unwrap();
+            let filter: TraceFilter = sonic_rs::from_value(&filter).unwrap();
             assert_eq!(filter.block_option(), Err(TraceFilterBlockConflict), "{filter:?}");
         }
 
@@ -410,7 +410,7 @@ mod tests {
             ),
             (json!({}), TraceFilterBlockOption::Range { from_block: None, to_block: None }),
         ] {
-            let filter: TraceFilter = serde_json::from_value(filter).unwrap();
+            let filter: TraceFilter = sonic_rs::from_value(&filter).unwrap();
             assert_eq!(filter.block_option(), Ok(expected));
         }
     }
@@ -439,7 +439,7 @@ mod tests {
         {
             for (first, second) in [(value, value), ("null", value), (value, "null")] {
                 let filter = format!(r#"{{"{member}":{first},"{member}":{second}}}"#);
-                assert!(serde_json::from_str::<TraceFilter>(&filter).is_err(), "{filter}");
+                assert!(sonic_rs::from_str::<TraceFilter>(&filter).is_err(), "{filter}");
             }
         }
     }
@@ -465,7 +465,7 @@ mod tests {
             (json!({ "fromAddress": null, "toAddress": [from] }), false),
             (json!({ "fromAddress": [to], "toAddress": null }), false),
         ] {
-            let filter: TraceFilter = serde_json::from_value(filter).unwrap();
+            let filter: TraceFilter = sonic_rs::from_value(&filter).unwrap();
             assert_eq!(filter.matcher().matches(&trace), expected);
         }
     }

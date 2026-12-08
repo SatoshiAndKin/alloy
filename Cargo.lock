@@ -804,9 +804,10 @@ dependencies = [
  "alloy-rpc-types-eth",
  "alloy-serde",
  "alloy-trie",
+ "getrandom 0.3.4",
  "serde",
- "serde_json",
  "similar-asserts",
+ "sonic-rs",
  "thiserror 2.0.21",
 ]
 

@@ -14,3 +14,7 @@ pub mod opcode;
 pub mod otterscan;
 pub mod parity;
 pub mod tracerequest;
+
+// Link the browser entropy backend for Sonic on wasm32-unknown-unknown.
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+use getrandom as _;

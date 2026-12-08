@@ -13,7 +13,7 @@ use serde::{
     ser::SerializeSeq,
     Deserialize, Deserializer, Serialize, Serializer,
 };
-use serde_json::Value;
+use sonic_rs::{JsonValueMutTrait, JsonValueTrait, Value};
 
 /// Operation type enum for `InternalOperation` struct
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -203,15 +203,18 @@ where
         BlockTransactions::Hashes(hashes) => hashes.serialize(serializer),
         BlockTransactions::Uncle => serializer.serialize_seq(Some(0))?.end(),
         BlockTransactions::Full(txs) => {
-            let mut value = serde_json::to_value(txs).map_err(serde::ser::Error::custom)?;
-            if let Value::Array(txs) = &mut value {
-                for tx in txs {
-                    if let Value::Object(map) = tx {
-                        if let Some(Value::String(input)) = map.get_mut("input") {
-                            // Truncate the input to the first 4 bytes (8 hex characters) plus 0x
-                            // prefix
-                            *input = input.chars().take(2 + 4 + 4).collect::<String>();
-                        }
+            let mut value = sonic_rs::to_value(txs).map_err(serde::ser::Error::custom)?;
+            if let Some(txs) = value.as_array_mut() {
+                for tx in txs.iter_mut() {
+                    let Some(input) = tx.get_mut("input") else {
+                        continue;
+                    };
+                    let Some(text) = input.as_str() else {
+                        continue;
+                    };
+                    if let Some((end, _)) = text.char_indices().nth(10) {
+                        // Keep the 0x prefix and the first four bytes.
+                        *input = Value::from(&text[..end]);
                     }
                 }
             }
@@ -372,7 +375,7 @@ mod tests {
             "type": "0x2"
         }"#;
 
-        let _receipt: OtsTransactionReceipt = serde_json::from_str(s).unwrap();
+        let _receipt: OtsTransactionReceipt = sonic_rs::from_str(s).unwrap();
     }
 
     #[test]
@@ -383,26 +386,26 @@ mod tests {
           "to": "0xcc3d455481967dc97346ef1771a112d7a14c8f12",
           "value": "0xee846f9305c00"
         }"#;
-        let _op: InternalOperation = serde_json::from_str(s).unwrap();
+        let _op: InternalOperation = sonic_rs::from_str(s).unwrap();
     }
 
     #[test]
     fn test_serialize_operation_type() {
-        assert_eq!(serde_json::to_string(&OperationType::OpTransfer).unwrap(), "0");
-        assert_eq!(serde_json::to_string(&OperationType::OpSelfDestruct).unwrap(), "1");
-        assert_eq!(serde_json::to_string(&OperationType::OpCreate).unwrap(), "2");
-        assert_eq!(serde_json::to_string(&OperationType::OpCreate2).unwrap(), "3");
+        assert_eq!(sonic_rs::to_string(&OperationType::OpTransfer).unwrap(), "0");
+        assert_eq!(sonic_rs::to_string(&OperationType::OpSelfDestruct).unwrap(), "1");
+        assert_eq!(sonic_rs::to_string(&OperationType::OpCreate).unwrap(), "2");
+        assert_eq!(sonic_rs::to_string(&OperationType::OpCreate2).unwrap(), "3");
     }
 
     #[test]
     fn test_deserialize_operation_type() {
-        assert_eq!(serde_json::from_str::<OperationType>("0").unwrap(), OperationType::OpTransfer);
+        assert_eq!(sonic_rs::from_str::<OperationType>("0").unwrap(), OperationType::OpTransfer);
         assert_eq!(
-            serde_json::from_str::<OperationType>("1").unwrap(),
+            sonic_rs::from_str::<OperationType>("1").unwrap(),
             OperationType::OpSelfDestruct
         );
-        assert_eq!(serde_json::from_str::<OperationType>("2").unwrap(), OperationType::OpCreate);
-        assert_eq!(serde_json::from_str::<OperationType>("3").unwrap(), OperationType::OpCreate2);
+        assert_eq!(sonic_rs::from_str::<OperationType>("2").unwrap(), OperationType::OpCreate);
+        assert_eq!(sonic_rs::from_str::<OperationType>("3").unwrap(), OperationType::OpCreate2);
     }
 
     #[test]
@@ -478,9 +481,9 @@ mod tests {
 }
 "#;
 
-        let block: OtsBlockTransactions = serde_json::from_str(s).unwrap();
-        let expected: serde_json::Value = serde_json::from_str(s).unwrap();
-        let value = serde_json::to_value(&block).unwrap();
+        let block: OtsBlockTransactions = sonic_rs::from_str(s).unwrap();
+        let expected: sonic_rs::Value = sonic_rs::from_str(s).unwrap();
+        let value = sonic_rs::to_value(&block).unwrap();
         assert_eq!(value, expected, "Serialized value does not match expected value");
     }
 }
