@@ -18,7 +18,9 @@ use alloy_eips::{
     BlobScheduleBlobParams,
 };
 use alloy_primitives::{keccak256, Address, Bytes, B256, U256};
-use alloy_serde::{storage::deserialize_storage_map, OtherFields};
+use alloy_serde::storage::deserialize_storage_map;
+#[cfg(feature = "std")]
+use alloy_serde::OtherFields;
 use alloy_trie::{TrieAccount, EMPTY_ROOT_HASH, KECCAK_EMPTY};
 use core::str::FromStr;
 use serde::{de::Error as DeError, Deserialize, Deserializer, Serialize};
@@ -476,6 +478,7 @@ pub struct ChainConfig {
     /// Additional fields specific to each chain.
     #[serde(flatten, default)]
     #[cfg_attr(feature = "borsh", borsh(skip))]
+    #[cfg(feature = "std")]
     pub extra_fields: OtherFields,
 
     /// The deposit contract address
@@ -497,11 +500,7 @@ pub struct ChainConfig {
 /// Bincode-compatible [`ChainConfig`] serde implementation.
 #[cfg(feature = "serde-bincode-compat")]
 pub mod serde_bincode_compat {
-    use alloc::{
-        borrow::Cow,
-        collections::BTreeMap,
-        string::{String, ToString},
-    };
+    use alloc::{borrow::Cow, collections::BTreeMap, string::String};
     use alloy_primitives::{Address, U256};
     use serde::{Deserialize, Deserializer, Serialize, Serializer};
     use serde_with::{DeserializeAs, SerializeAs};
@@ -635,12 +634,15 @@ pub mod serde_bincode_compat {
                 parlia: value.parlia,
                 deposit_contract_address: value.deposit_contract_address,
                 blob_schedule: Cow::Borrowed(&value.blob_schedule),
-                // Convert all serde_json::Value types to string for bincode compatibility
+                // Encode the extra fields as JSON strings for bincode compatibility
+                #[cfg(feature = "std")]
                 extra_fields: value
                     .extra_fields
                     .iter()
                     .map(|(k, v)| (k.clone(), v.to_string()))
                     .collect(),
+                #[cfg(not(feature = "std"))]
+                extra_fields: BTreeMap::new(),
             }
         }
     }
@@ -681,12 +683,17 @@ pub mod serde_bincode_compat {
                 ethash: value.ethash,
                 clique: value.clique,
                 parlia: value.parlia,
-                // Parse strings back to serde_json::Value
+                // Parse the extra fields from JSON strings
+                #[cfg(feature = "std")]
                 extra_fields: value
                     .extra_fields
                     .into_iter()
                     .map(|(k, v)| {
-                        (k, v.parse().expect("Failed to parse extra field value back to JSON"))
+                        (
+                            k,
+                            sonic_rs::from_str(&v)
+                                .expect("Failed to parse extra field value back to JSON"),
+                        )
                     })
                     .collect(),
                 deposit_contract_address: value.deposit_contract_address,
@@ -783,15 +790,12 @@ pub mod serde_bincode_compat {
                 byzantium_block: Some(300),
                 ..Default::default()
             };
-            config.extra_fields.insert(
-                "string_field".to_string(),
-                serde_json::Value::String("test_value".to_string()),
-            );
-            config.extra_fields.insert(
-                "number_field".to_string(),
-                serde_json::Value::Number(serde_json::Number::from(42)),
-            );
-            config.extra_fields.insert("bool_field".to_string(), serde_json::Value::Bool(true));
+            #[cfg(feature = "std")]
+            {
+                config.extra_fields.insert_value("string_field".into(), "test_value").unwrap();
+                config.extra_fields.insert_value("number_field".into(), 42).unwrap();
+                config.extra_fields.insert_value("bool_field".into(), true).unwrap();
+            }
 
             assert_bincode_roundtrip(config);
         }
@@ -1019,6 +1023,7 @@ impl Default for ChainConfig {
             ethash: None,
             clique: None,
             parlia: None,
+            #[cfg(feature = "std")]
             extra_fields: Default::default(),
             deposit_contract_address: None,
             blob_schedule: Default::default(),
@@ -1676,6 +1681,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "std")]
     #[test]
     fn parse_extra_fields() {
         let geth_genesis = r#"
@@ -1695,12 +1701,18 @@ mod tests {
     }
     "#;
         let genesis: Genesis = serde_json::from_str(geth_genesis).unwrap();
-        let actual_string_value = genesis.config.extra_fields.get("string_field").unwrap();
+        let actual_string_value =
+            genesis.config.extra_fields.try_get_deserialized::<String>("string_field").unwrap();
         assert_eq!(actual_string_value, "string_value");
-        let actual_numeric_value = genesis.config.extra_fields.get("numeric_field").unwrap();
+        let actual_numeric_value =
+            genesis.config.extra_fields.try_get_deserialized::<u64>("numeric_field").unwrap();
         assert_eq!(actual_numeric_value, 7);
-        let actual_object_value = genesis.config.extra_fields.get("object_field").unwrap();
-        assert_eq!(actual_object_value, &serde_json::json!({"sub_field": "sub_value"}));
+        let actual_object_value = genesis
+            .config
+            .extra_fields
+            .try_get_deserialized::<BTreeMap<String, String>>("object_field")
+            .unwrap();
+        assert_eq!(actual_object_value.get("sub_field").map(String::as_str), Some("sub_value"));
     }
 
     #[test]

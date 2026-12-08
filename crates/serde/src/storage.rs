@@ -178,7 +178,7 @@ where
 mod tests {
     use super::*;
     use alloc::string::ToString;
-    use serde_json::json;
+    use sonic_rs::json;
 
     #[test]
     fn test_storage_key() {
@@ -187,8 +187,8 @@ mod tests {
             "0000000000000000000000000000000000000000000000000000000000000001",   // Hash
         ];
 
-        let key: JsonStorageKey = serde_json::from_str(&json!(cases[0]).to_string()).unwrap();
-        let key2: JsonStorageKey = serde_json::from_str(&json!(cases[1]).to_string()).unwrap();
+        let key: JsonStorageKey = sonic_rs::from_str(&json!(cases[0]).to_string()).unwrap();
+        let key2: JsonStorageKey = sonic_rs::from_str(&json!(cases[1]).to_string()).unwrap();
 
         assert_eq!(key.as_b256(), key2.as_b256());
     }
@@ -206,7 +206,7 @@ mod tests {
         ];
 
         for input in test_cases {
-            let key: JsonStorageKey = serde_json::from_str(&json!(input).to_string()).unwrap();
+            let key: JsonStorageKey = sonic_rs::from_str(&json!(input).to_string()).unwrap();
             let output = key.to_string();
 
             assert_eq!(
@@ -223,8 +223,8 @@ mod tests {
             "0x0000000000000000000000000000000000000000000000000000000000000abc", // Hash
         ];
 
-        let num_key: JsonStorageKey = serde_json::from_str(&json!(cases[0]).to_string()).unwrap();
-        let hash_key: JsonStorageKey = serde_json::from_str(&json!(cases[1]).to_string()).unwrap();
+        let num_key: JsonStorageKey = sonic_rs::from_str(&json!(cases[0]).to_string()).unwrap();
+        let hash_key: JsonStorageKey = sonic_rs::from_str(&json!(cases[1]).to_string()).unwrap();
 
         assert_eq!(num_key, JsonStorageKey::Number(U256::from_str(cases[0]).unwrap()));
         assert_eq!(hash_key, JsonStorageKey::Hash(B256::from_str(cases[1]).unwrap()));
@@ -235,14 +235,14 @@ mod tests {
     #[test]
     fn test_deserialize_too_long_storage_key() {
         for key in ["0x".to_string() + &"f".repeat(68), "0x".to_string() + &"0".repeat(65)] {
-            let result: Result<JsonStorageKey, _> = serde_json::from_str(&json!(key).to_string());
+            let result: Result<JsonStorageKey, _> = sonic_rs::from_str(&json!(key).to_string());
             assert!(result.is_err(), "{key} should fail deserialization");
         }
     }
 
     #[test]
     fn test_deserialize_storage_key() {
-        let parse = |s: &str| serde_json::from_str::<JsonStorageKey>(&json!(s).to_string());
+        let parse = |s: &str| sonic_rs::from_str::<JsonStorageKey>(&json!(s).to_string());
 
         let key = parse(&("0x".to_string() + &"f".repeat(63))).unwrap();
         assert_eq!(key, JsonStorageKey::Hash(B256::from(U256::MAX >> 4)));
@@ -252,7 +252,7 @@ mod tests {
         assert_eq!(parse("123").unwrap(), JsonStorageKey::Number(U256::from(0x123)));
         assert!(parse("0x_1").is_err());
 
-        let key: JsonStorageKey = serde_json::from_str("123").unwrap();
+        let key: JsonStorageKey = sonic_rs::from_str("123").unwrap();
         assert_eq!(key, JsonStorageKey::Number(U256::from(123)));
     }
 
@@ -293,10 +293,8 @@ mod tests {
         });
 
         // Specify the deserialization type explicitly
-        let deserialized: Option<BTreeMap<B256, B256>> = deserialize_storage_map(
-            &serde_json::from_value::<serde_json::Value>(json_data).unwrap(),
-        )
-        .unwrap();
+        let deserialized: Option<BTreeMap<B256, B256>> =
+            deserialize_storage_map(&json_data).unwrap();
 
         assert_eq!(
             deserialized.unwrap(),
@@ -310,20 +308,16 @@ mod tests {
     #[test]
     fn test_deserialize_storage_map_with_empty_data() {
         let json_data = json!({});
-        let deserialized: Option<BTreeMap<B256, B256>> = deserialize_storage_map(
-            &serde_json::from_value::<serde_json::Value>(json_data).unwrap(),
-        )
-        .unwrap();
+        let deserialized: Option<BTreeMap<B256, B256>> =
+            deserialize_storage_map(&json_data).unwrap();
         assert!(deserialized.unwrap().is_empty());
     }
 
     #[test]
     fn test_deserialize_storage_map_with_none() {
         let json_data = json!(null);
-        let deserialized: Option<BTreeMap<B256, B256>> = deserialize_storage_map(
-            &serde_json::from_value::<serde_json::Value>(json_data).unwrap(),
-        )
-        .unwrap();
+        let deserialized: Option<BTreeMap<B256, B256>> =
+            deserialize_storage_map(&json_data).unwrap();
         assert!(deserialized.is_none());
     }
 
@@ -331,7 +325,7 @@ mod tests {
     fn test_from_bytes_to_b256_with_valid_input() {
         // Test case with input less than 32 bytes, should be left-padded with zeros
         let bytes = Bytes::from(vec![0x1, 0x2, 0x3, 0x4]);
-        let result = from_bytes_to_b256::<serde_json::Value>(bytes).unwrap();
+        let result = from_bytes_to_b256::<&sonic_rs::Value>(bytes).unwrap();
         let expected = B256::from_slice(&[
             0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,
             2, 3, 4,
@@ -347,7 +341,7 @@ mod tests {
             0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
             0x20,
         ]);
-        let result = from_bytes_to_b256::<serde_json::Value>(bytes).unwrap();
+        let result = from_bytes_to_b256::<&sonic_rs::Value>(bytes).unwrap();
         let expected = B256::from_slice(&[
             0x1, 0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0x8, 0x9, 0xA, 0xB, 0xC, 0xD, 0xE, 0xF, 0x10, 0x11,
             0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x1F,
@@ -360,7 +354,7 @@ mod tests {
     fn test_from_bytes_to_b256_with_input_too_long() {
         // Test case with input longer than 32 bytes, should return an error
         let bytes = Bytes::from(vec![0x1; 33]); // 33 bytes long
-        let result = from_bytes_to_b256::<serde_json::Value>(bytes);
+        let result = from_bytes_to_b256::<&sonic_rs::Value>(bytes);
         assert!(result.is_err());
         assert_eq!(result.unwrap_err().to_string(), "input too long to be a B256");
     }
@@ -369,7 +363,7 @@ mod tests {
     fn test_from_bytes_to_b256_with_empty_input() {
         // Test case with empty input, should be all zeros
         let bytes = Bytes::from(vec![]);
-        let result = from_bytes_to_b256::<serde_json::Value>(bytes).unwrap();
+        let result = from_bytes_to_b256::<&sonic_rs::Value>(bytes).unwrap();
         let expected = B256::from_slice(&[0; 32]); // All zeros
         assert_eq!(result, expected);
     }

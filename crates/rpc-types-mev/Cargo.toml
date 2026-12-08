@@ -21,7 +21,7 @@ rustdoc-args = [
 [dependencies]
 alloy-eips = { workspace = true, features = ["serde"] }
 alloy-primitives.workspace = true
-alloy-serde.workspace = true
+alloy-serde = { workspace = true, features = ["std"] }
 alloy-rpc-types-eth = { workspace = true, features = ["serde"] }
 alloy-consensus = { workspace = true, features = ["serde"] }
 

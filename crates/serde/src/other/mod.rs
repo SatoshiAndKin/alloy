@@ -6,7 +6,7 @@ use core::{
     ops::{Deref, DerefMut},
 };
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
-use serde_json::Value;
+use sonic_rs::{Error, JsonContainerTrait, Value};
 
 #[cfg(any(test, feature = "arbitrary"))]
 mod arbitrary_;
@@ -28,43 +28,43 @@ mod keys;
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct OtherFields {
-    inner: BTreeMap<String, serde_json::Value>,
+    inner: BTreeMap<String, Value>,
 }
 
 impl OtherFields {
     /// Creates a new [`OtherFields`] instance.
-    pub const fn new(inner: BTreeMap<String, serde_json::Value>) -> Self {
+    pub const fn new(inner: BTreeMap<String, Value>) -> Self {
         Self { inner }
     }
 
-    /// Inserts a given value as serialized [`serde_json::Value`] into the map.
-    pub fn insert_value(&mut self, key: String, value: impl Serialize) -> serde_json::Result<()> {
-        self.inner.insert(key, serde_json::to_value(value)?);
+    /// Inserts a given value as serialized [`Value`] into the map.
+    pub fn insert_value(&mut self, key: String, value: impl Serialize) -> Result<(), Error> {
+        self.inner.insert(key, sonic_rs::to_value(&value)?);
         Ok(())
     }
 
-    /// Inserts a given value as serialized [`serde_json::Value`] into the map and returns the
+    /// Inserts a given value as serialized [`Value`] into the map and returns the
     /// updated instance.
-    pub fn with_value(mut self, key: String, value: impl Serialize) -> serde_json::Result<Self> {
+    pub fn with_value(mut self, key: String, value: impl Serialize) -> Result<Self, Error> {
         self.insert_value(key, value)?;
         Ok(self)
     }
 
     /// Deserialized this type into another container type.
-    pub fn deserialize_as<T: DeserializeOwned>(&self) -> serde_json::Result<T> {
-        serde_json::to_value(&self.inner).and_then(serde_json::from_value)
+    pub fn deserialize_as<T: DeserializeOwned>(&self) -> Result<T, Error> {
+        sonic_rs::to_value(&self.inner).and_then(|value| sonic_rs::from_value(&value))
     }
 
     /// Deserialized this type into another container type.
-    pub fn deserialize_into<T: DeserializeOwned>(self) -> serde_json::Result<T> {
-        serde_json::from_value(serde_json::Value::Object(self.inner.into_iter().collect()))
+    pub fn deserialize_into<T: DeserializeOwned>(self) -> Result<T, Error> {
+        self.deserialize_as()
     }
 
     /// Returns the deserialized value of the field, if it exists.
     /// Deserializes the value with the given closure
     pub fn get_with<F, V>(&self, key: impl AsRef<str>, with: F) -> Option<V>
     where
-        F: FnOnce(serde_json::Value) -> V,
+        F: FnOnce(Value) -> V,
     {
         self.inner.get(key.as_ref()).cloned().map(with)
     }
@@ -73,8 +73,8 @@ impl OtherFields {
     pub fn get_deserialized<V: DeserializeOwned>(
         &self,
         key: impl AsRef<str>,
-    ) -> Option<serde_json::Result<V>> {
-        self.get_with(key, serde_json::from_value)
+    ) -> Option<Result<V, Error>> {
+        self.inner.get(key.as_ref()).map(sonic_rs::from_value)
     }
 
     /// Returns the deserialized value of the field.
@@ -83,7 +83,7 @@ impl OtherFields {
     pub fn try_get_deserialized<V: DeserializeOwned>(
         &self,
         key: impl AsRef<str>,
-    ) -> serde_json::Result<V> {
+    ) -> Result<V, Error> {
         let key = key.as_ref();
         self.get_deserialized(key)
             .ok_or_else(|| serde::de::Error::custom(format!("Missing field `{key}`")))?
@@ -95,8 +95,8 @@ impl OtherFields {
     pub fn remove_deserialized<V: DeserializeOwned>(
         &mut self,
         key: impl AsRef<str>,
-    ) -> Option<serde_json::Result<V>> {
-        self.inner.remove(key.as_ref()).map(serde_json::from_value)
+    ) -> Option<Result<V, Error>> {
+        self.inner.remove(key.as_ref()).map(|value| sonic_rs::from_value(&value))
     }
 
     /// Removes the deserialized value of the field, if it exists.
@@ -105,7 +105,7 @@ impl OtherFields {
     /// **Note:** this will also remove the value if deserializing it resulted in an error
     pub fn remove_with<F, V>(&mut self, key: impl AsRef<str>, with: F) -> Option<V>
     where
-        F: FnOnce(serde_json::Value) -> V,
+        F: FnOnce(Value) -> V,
     {
         self.inner.remove(key.as_ref()).map(with)
     }
@@ -116,10 +116,10 @@ impl OtherFields {
     pub fn remove_entry_deserialized<V: DeserializeOwned>(
         &mut self,
         key: impl AsRef<str>,
-    ) -> Option<(String, serde_json::Result<V>)> {
+    ) -> Option<(String, Result<V, Error>)> {
         self.inner
             .remove_entry(key.as_ref())
-            .map(|(key, value)| (key, serde_json::from_value(value)))
+            .map(|(key, value)| (key, sonic_rs::from_value(&value)))
     }
 }
 
@@ -130,28 +130,28 @@ impl fmt::Debug for OtherFields {
     }
 }
 
-impl TryFrom<serde_json::Value> for OtherFields {
-    type Error = serde_json::Error;
+impl TryFrom<Value> for OtherFields {
+    type Error = Error;
 
-    fn try_from(value: serde_json::Value) -> Result<Self, Self::Error> {
-        serde_json::from_value(value).map(Self::new)
+    fn try_from(value: Value) -> Result<Self, Self::Error> {
+        sonic_rs::from_value(&value).map(Self::new)
     }
 }
 
-impl<K> FromIterator<(K, serde_json::Value)> for OtherFields
+impl<K> FromIterator<(K, Value)> for OtherFields
 where
     K: Into<String>,
 {
-    fn from_iter<T: IntoIterator<Item = (K, serde_json::Value)>>(iter: T) -> Self {
+    fn from_iter<T: IntoIterator<Item = (K, Value)>>(iter: T) -> Self {
         Self { inner: iter.into_iter().map(|(key, value)| (key.into(), value)).collect() }
     }
 }
 
 impl Deref for OtherFields {
-    type Target = BTreeMap<String, serde_json::Value>;
+    type Target = BTreeMap<String, Value>;
 
     #[inline]
-    fn deref(&self) -> &BTreeMap<String, serde_json::Value> {
+    fn deref(&self) -> &BTreeMap<String, Value> {
         self.as_ref()
     }
 }
@@ -162,15 +162,15 @@ impl DerefMut for OtherFields {
     }
 }
 
-impl AsRef<BTreeMap<String, serde_json::Value>> for OtherFields {
-    fn as_ref(&self) -> &BTreeMap<String, serde_json::Value> {
+impl AsRef<BTreeMap<String, Value>> for OtherFields {
+    fn as_ref(&self) -> &BTreeMap<String, Value> {
         &self.inner
     }
 }
 
 impl IntoIterator for OtherFields {
-    type Item = (String, serde_json::Value);
-    type IntoIter = alloc::collections::btree_map::IntoIter<String, serde_json::Value>;
+    type Item = (String, Value);
+    type IntoIter = alloc::collections::btree_map::IntoIter<String, Value>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.inner.into_iter()
@@ -178,8 +178,8 @@ impl IntoIterator for OtherFields {
 }
 
 impl<'a> IntoIterator for &'a OtherFields {
-    type Item = (&'a String, &'a serde_json::Value);
-    type IntoIter = alloc::collections::btree_map::Iter<'a, String, serde_json::Value>;
+    type Item = (&'a String, &'a Value);
+    type IntoIter = alloc::collections::btree_map::Iter<'a, String, Value>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.as_ref().iter()
@@ -261,11 +261,10 @@ where
         // duplicate fields in the catch all other fields because serde flatten does not exclude
         // already deserialized fields when deserializing the other fields.
         if keys::remove_keys(&helper.inner, &mut helper.other).is_err() {
-            // Not every key is a string: let `serde_json` stringify them.
-            if let Value::Object(map) =
-                serde_json::to_value(&helper.inner).map_err(serde::de::Error::custom)?
-            {
-                for key in map.keys() {
+            // Not every key is a string: let `sonic_rs` stringify them.
+            let value = sonic_rs::to_value(&helper.inner).map_err(serde::de::Error::custom)?;
+            if let Some(map) = value.as_object() {
+                for (key, _) in map.iter() {
                     helper.other.remove(key);
                 }
             }
@@ -280,8 +279,8 @@ mod tests {
     use super::*;
     use alloc::string::ToString;
     use rand::Rng;
-    use serde_json::json;
     use similar_asserts::assert_eq;
+    use sonic_rs::json;
 
     #[test]
     fn other_fields_arbitrary() {
@@ -305,11 +304,11 @@ mod tests {
         }
 
         let with_other: WithOtherFields<InnerWrapper> =
-            serde_json::from_str("{\"a\": 1, \"b\": 2}").unwrap();
+            sonic_rs::from_str("{\"a\": 1, \"b\": 2}").unwrap();
         assert_eq!(with_other.inner.inner.a, 1);
         assert_eq!(
             with_other.other,
-            OtherFields::new(BTreeMap::from_iter([("b".to_string(), serde_json::json!(2))]))
+            OtherFields::new(BTreeMap::from_iter([("b".to_string(), sonic_rs::json!(2))]))
         );
     }
 
@@ -325,7 +324,7 @@ mod tests {
         }
 
         let with_other: WithOtherFields<Inner> =
-            serde_json::from_str(r#"{"a": 1, "skipped": null, "x": 2}"#).unwrap();
+            sonic_rs::from_str(r#"{"a": 1, "skipped": null, "x": 2}"#).unwrap();
         assert_eq!(with_other.inner.map, BTreeMap::from([("x".to_string(), json!(2))]));
         assert_eq!(
             with_other.other,
@@ -342,7 +341,7 @@ mod tests {
         }
 
         let with_other: WithOtherFields<IntKeys> =
-            serde_json::from_str(r#"{"1": 2, "2": 3}"#).unwrap();
+            sonic_rs::from_str(r#"{"1": 2, "2": 3}"#).unwrap();
         assert_eq!(with_other.inner.0.len(), 2);
         assert!(with_other.other.is_empty());
     }
@@ -359,8 +358,8 @@ mod tests {
         let mut other = BTreeMap::new();
         other.insert("extra".to_string(), json!(99));
 
-        let with_other = WithOtherFields { inner, other: OtherFields::new(other.clone()) };
-        let serialized = serde_json::to_string(&with_other).unwrap();
+        let with_other = WithOtherFields { inner, other: OtherFields::new(other) };
+        let serialized = sonic_rs::to_string(&with_other).unwrap();
 
         let expected = r#"{"a":42,"b":"Hello","extra":99}"#;
         assert_eq!(serialized, expected);

@@ -15,14 +15,14 @@
 //! }
 //!
 //! let val = Container { value: address!("0xdadB0d80178819F2319190D340ce9A924f783711") };
-//! let s = serde_json::to_string(&val).unwrap();
+//! let s = sonic_rs::to_string(&val).unwrap();
 //! assert_eq!(s, "{\"value\":\"0xdadB0d80178819F2319190D340ce9A924f783711\"}");
 //!
-//! let deserialized: Container = serde_json::from_str(&s).unwrap();
+//! let deserialized: Container = sonic_rs::from_str(&s).unwrap();
 //! assert_eq!(val, deserialized);
 //!
 //! let invalid = "{\"value\":\"0xdadb0d80178819F2319190D340ce9A924f783711\"}";
-//! serde_json::from_str::<Container>(&invalid).unwrap_err();
+//! sonic_rs::from_str::<Container>(&invalid).unwrap_err();
 //! ```
 
 use crate::alloc::string::String;

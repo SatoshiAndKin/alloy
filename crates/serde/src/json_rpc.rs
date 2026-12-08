@@ -40,7 +40,7 @@ use serde::Deserializer;
 /// }
 ///
 /// for raw in [r#"{"value":100}"#, r#"{"value":"0x64"}"#, r#"{"value":"100"}"#] {
-///     assert_eq!(serde_json::from_str::<Params>(raw).unwrap().value, U256::from(100));
+///     assert_eq!(sonic_rs::from_str::<Params>(raw).unwrap().value, U256::from(100));
 /// }
 /// ```
 pub fn deserialize<'de, T, D>(deserializer: D) -> Result<T, D::Error>
@@ -70,10 +70,10 @@ pub mod opt {
     /// }
     ///
     /// for raw in [r#"{"value":100}"#, r#"{"value":"0x64"}"#, r#"{"value":"100"}"#] {
-    ///     assert_eq!(serde_json::from_str::<Params>(raw).unwrap().value, Some(100));
+    ///     assert_eq!(sonic_rs::from_str::<Params>(raw).unwrap().value, Some(100));
     /// }
     /// for raw in [r#"{"value":null}"#, "{}"] {
-    ///     assert_eq!(serde_json::from_str::<Params>(raw).unwrap().value, None);
+    ///     assert_eq!(sonic_rs::from_str::<Params>(raw).unwrap().value, None);
     /// }
     /// ```
     pub fn deserialize<'de, T, D>(deserializer: D) -> Result<Option<T>, D::Error>
@@ -104,10 +104,10 @@ pub mod seq {
     /// struct Params(#[serde(deserialize_with = "alloy_serde::json_rpc::seq::deserialize")] u64);
     ///
     /// for raw in ["100", r#""0x64""#, "[100]", r#"["0x64"]"#] {
-    ///     assert_eq!(serde_json::from_str::<Params>(raw).unwrap().0, 100);
+    ///     assert_eq!(sonic_rs::from_str::<Params>(raw).unwrap().0, 100);
     /// }
     /// for raw in ["[]", "[1, 2]", "null", r#""0x10000000000000000""#] {
-    ///     assert!(serde_json::from_str::<Params>(raw).is_err());
+    ///     assert!(sonic_rs::from_str::<Params>(raw).is_err());
     /// }
     /// ```
     pub fn deserialize<'de, T, D>(deserializer: D) -> Result<T, D::Error>
@@ -141,12 +141,12 @@ pub mod seq {
         /// );
         ///
         /// for raw in ["100", "[100]", r#"["0x64"]"#, r#"["100"]"#] {
-        ///     assert_eq!(serde_json::from_str::<Params>(raw).unwrap().0, Some(100));
+        ///     assert_eq!(sonic_rs::from_str::<Params>(raw).unwrap().0, Some(100));
         /// }
         /// for raw in ["[]", "[null]", "null"] {
-        ///     assert_eq!(serde_json::from_str::<Params>(raw).unwrap().0, None);
+        ///     assert_eq!(sonic_rs::from_str::<Params>(raw).unwrap().0, None);
         /// }
-        /// assert!(serde_json::from_str::<Params>("[1, 2]").is_err());
+        /// assert!(sonic_rs::from_str::<Params>("[1, 2]").is_err());
         /// ```
         pub fn deserialize<'de, T, D>(deserializer: D) -> Result<Option<T>, D::Error>
         where
@@ -338,21 +338,21 @@ mod tests {
     use alloc::string::ToString;
     use alloy_primitives::U256;
     use serde::{de::IntoDeserializer, Deserialize};
-    use serde_json::{json, Value};
+    use sonic_rs::{json, Value};
 
-    fn value<T: LenientNumber>(value: Value) -> Result<T, serde_json::Error> {
+    fn value<T: LenientNumber>(value: Value) -> Result<T, sonic_rs::Error> {
         super::deserialize(value.into_deserializer())
     }
 
-    fn opt_value<T: LenientNumber>(value: Value) -> Result<Option<T>, serde_json::Error> {
+    fn opt_value<T: LenientNumber>(value: Value) -> Result<Option<T>, sonic_rs::Error> {
         super::opt::deserialize(value.into_deserializer())
     }
 
-    fn seq<T: LenientNumber>(value: Value) -> Result<T, serde_json::Error> {
+    fn seq<T: LenientNumber>(value: Value) -> Result<T, sonic_rs::Error> {
         super::seq::deserialize(value.into_deserializer())
     }
 
-    fn opt_seq<T: LenientNumber>(value: Value) -> Result<Option<T>, serde_json::Error> {
+    fn opt_seq<T: LenientNumber>(value: Value) -> Result<Option<T>, sonic_rs::Error> {
         super::seq::opt::deserialize(value.into_deserializer())
     }
 
@@ -468,13 +468,13 @@ mod tests {
         }
 
         let params: Params =
-            serde_json::from_str(r#"{"block": ["0x64"], "timestamp": ["1700000000"]}"#).unwrap();
+            sonic_rs::from_str(r#"{"block": ["0x64"], "timestamp": ["1700000000"]}"#).unwrap();
         assert_eq!(params, Params { block: 100, timestamp: Some(U256::from(1700000000u64)) });
 
-        let params: Params = serde_json::from_str(r#"{"block": 100, "timestamp": []}"#).unwrap();
+        let params: Params = sonic_rs::from_str(r#"{"block": 100, "timestamp": []}"#).unwrap();
         assert_eq!(params, Params { block: 100, timestamp: None });
 
-        let params: Params = serde_json::from_str(r#"{"block": "100"}"#).unwrap();
+        let params: Params = sonic_rs::from_str(r#"{"block": "100"}"#).unwrap();
         assert_eq!(params, Params { block: 100, timestamp: None });
     }
 }

@@ -15,10 +15,10 @@
 //! }
 //!
 //! let val = Container { value: 18112749083033600 };
-//! let s = serde_json::to_string(&val).unwrap();
+//! let s = sonic_rs::to_string(&val).unwrap();
 //! assert_eq!(s, "{\"value\":\"18112749083033600\"}");
 //!
-//! let deserialized: Container = serde_json::from_str(&s).unwrap();
+//! let deserialized: Container = sonic_rs::from_str(&s).unwrap();
 //! assert_eq!(val, deserialized);
 //! ```
 

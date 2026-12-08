@@ -417,7 +417,7 @@ impl<T: Typed2718 + Clone> Typed2718 for Cow<'_, T> {
     }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 impl<T: Typed2718> Typed2718 for alloy_serde::WithOtherFields<T> {
     #[inline]
     fn ty(&self) -> u8 {

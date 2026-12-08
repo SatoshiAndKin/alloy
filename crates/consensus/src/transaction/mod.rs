@@ -324,7 +324,7 @@ pub trait SignableTransaction<Signature>: Transaction {
     }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 impl<T: Transaction> Transaction for alloy_serde::WithOtherFields<T> {
     delegate_transaction!(self => &self.inner);
 }

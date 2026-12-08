@@ -1147,7 +1147,7 @@ impl TransactionBuilder7702 for TransactionRequest {
     }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 impl From<TransactionRequest> for alloy_serde::WithOtherFields<TransactionRequest> {
     fn from(tx: TransactionRequest) -> Self {
         Self::new(tx)
@@ -1813,7 +1813,7 @@ mod tests {
     use alloy_consensus::BlobTransactionSidecarEip7594;
     use alloy_eips::eip4844::{kzg_to_versioned_hash, Blob, BlobTransactionSidecar, Bytes48};
     use alloy_primitives::b256;
-    #[cfg(feature = "serde")]
+    #[cfg(all(feature = "std", feature = "serde"))]
     use alloy_serde::WithOtherFields;
     use assert_matches::assert_matches;
     use similar_asserts::assert_eq;

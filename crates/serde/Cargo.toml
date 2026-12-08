@@ -24,10 +24,15 @@ workspace = true
 [dependencies]
 alloy-primitives = { workspace = true, features = ["serde", "map"] }
 serde.workspace = true
-serde_json = { workspace = true, features = ["alloc"] }
+sonic-rs = { workspace = true, optional = true }
 
 # arbitrary
 arbitrary = { workspace = true, features = ["derive"], optional = true }
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+# Sonic's hash tables need the browser entropy backend.
+getrandom = { version = "0.3", features = ["wasm_js"], optional = true }
+
 
 [dev-dependencies]
 sonic-rs.workspace = true
@@ -44,5 +49,5 @@ similar-asserts.workspace = true
 
 [features]
 default = ["std"]
-std = ["alloy-primitives/std", "serde/std", "serde_json/std"]
+std = ["alloy-primitives/std", "serde/std", "dep:sonic-rs", "dep:getrandom", "getrandom?/std"]
 arbitrary = ["dep:arbitrary", "alloy-primitives/arbitrary", "std"]

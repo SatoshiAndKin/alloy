@@ -9,6 +9,9 @@
 
 extern crate alloc;
 
+#[cfg(all(feature = "std", target_arch = "wasm32", target_os = "unknown"))]
+use getrandom as _;
+
 use alloy_primitives::{hex, B256};
 use serde::Serializer;
 
@@ -30,7 +33,9 @@ pub use storage::JsonStorageKey;
 pub mod ttd;
 pub use ttd::*;
 
+#[cfg(feature = "std")]
 mod other;
+#[cfg(feature = "std")]
 pub use other::{OtherFields, WithOtherFields};
 
 /// Serialize bytes as a hex string _without_ the "0x" prefix.

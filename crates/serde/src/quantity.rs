@@ -407,10 +407,10 @@ mod tests {
                 }
 
                 let val = Value { inner: <$ty>::new($value).unwrap() };
-                let s = serde_json::to_string(&val).unwrap();
+                let s = sonic_rs::to_string(&val).unwrap();
                 assert_eq!(s, $json);
 
-                let deserialized: Value = serde_json::from_str(&s).unwrap();
+                let deserialized: Value = sonic_rs::from_str(&s).unwrap();
                 assert_eq!(val, deserialized);
             }
         };
@@ -456,10 +456,10 @@ mod tests {
         }
 
         let val = Value { inner: 1000 };
-        let s = serde_json::to_string(&val).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
         assert_eq!(s, "{\"inner\":\"0x3e8\"}");
 
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val, deserialized);
     }
 
@@ -472,14 +472,14 @@ mod tests {
         }
 
         let val = Value { inner: 1000 };
-        let s = serde_json::to_string(&val).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
         assert_eq!(s, "{\"inner\":\"0x3e8\"}");
 
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val, deserialized);
 
         let s = "{\"inner\":\"1000\"}".to_string();
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
 
         assert_eq!(val, deserialized);
     }
@@ -493,22 +493,22 @@ mod tests {
         }
 
         let val = Value { inner: Some(1000) };
-        let s = serde_json::to_string(&val).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
         assert_eq!(s, "{\"inner\":\"0x3e8\"}");
 
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val, deserialized);
 
         let s = "{\"inner\":\"1000\"}".to_string();
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
 
         assert_eq!(val, deserialized);
 
         let val = Value { inner: None };
-        let s = serde_json::to_string(&val).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
         assert_eq!(s, "{\"inner\":null}");
 
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val, deserialized);
     }
 
@@ -521,21 +521,21 @@ mod tests {
         }
 
         let val = Value { inner: Some(NonZeroU64::new(1000).unwrap()) };
-        let s = serde_json::to_string(&val).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
         assert_eq!(s, "{\"inner\":\"0x3e8\"}");
 
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val, deserialized);
 
         let s = "{\"inner\":\"1000\"}".to_string();
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val, deserialized);
 
         let val = Value { inner: None };
-        let s = serde_json::to_string(&val).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
         assert_eq!(s, "{\"inner\":null}");
 
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val, deserialized);
     }
 
@@ -547,8 +547,11 @@ mod tests {
             inner: NonZeroU64,
         }
 
-        let err = serde_json::from_str::<Value>("{\"inner\":\"0x0\"}").unwrap_err();
-        assert_eq!(err.to_string(), "expected non-zero quantity at line 1 column 15");
+        let err = sonic_rs::from_str::<Value>("{\"inner\":\"0x0\"}").unwrap_err();
+        assert_eq!(
+            err.to_string().lines().next(),
+            Some("expected non-zero quantity at line 1 column 15")
+        );
     }
 
     #[test]
@@ -559,8 +562,11 @@ mod tests {
             inner: Option<NonZeroU64>,
         }
 
-        let err = serde_json::from_str::<Value>("{\"inner\":\"0x0\"}").unwrap_err();
-        assert_eq!(err.to_string(), "expected non-zero quantity at line 1 column 15");
+        let err = sonic_rs::from_str::<Value>("{\"inner\":\"0x0\"}").unwrap_err();
+        assert_eq!(
+            err.to_string().lines().next(),
+            Some("expected non-zero quantity at line 1 column 15")
+        );
     }
 
     #[test]
@@ -572,10 +578,10 @@ mod tests {
         }
 
         let val = Value { inner: vec![1000, 2000] };
-        let s = serde_json::to_string(&val).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
         assert_eq!(s, "{\"inner\":[\"0x3e8\",\"0x7d0\"]}");
 
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val, deserialized);
     }
 
@@ -588,10 +594,10 @@ mod tests {
         }
 
         let val = Value { inner: Some(vec![vec![1000, 2000], vec![3000, 4000]]) };
-        let s = serde_json::to_string(&val).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
         assert_eq!(s, "{\"inner\":[[\"0x3e8\",\"0x7d0\"],[\"0xbb8\",\"0xfa0\"]]}");
 
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val, deserialized);
 
         for (inner, expected) in [
@@ -602,16 +608,16 @@ mod tests {
             ),
         ] {
             let val = Value { inner: Some(inner) };
-            let serialized = serde_json::to_string(&val).unwrap();
+            let serialized = sonic_rs::to_string(&val).unwrap();
             assert_eq!(serialized, expected);
-            assert_eq!(serde_json::from_str::<Value>(&serialized).unwrap(), val);
+            assert_eq!(sonic_rs::from_str::<Value>(&serialized).unwrap(), val);
         }
 
         let val = Value { inner: None };
-        let s = serde_json::to_string(&val).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
         assert_eq!(s, "{\"inner\":null}");
 
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val, deserialized);
     }
 
@@ -628,10 +634,10 @@ mod tests {
         inner_map.insert(3000, 4000);
 
         let val = Value { inner: inner_map.clone() };
-        let s = serde_json::to_string(&val).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
 
         // Deserialize and verify that the original `val` and deserialized version match
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val.inner, deserialized.inner);
     }
 
@@ -648,10 +654,10 @@ mod tests {
         inner_map.insert(3000, 4000);
 
         let val = Value { inner: inner_map };
-        let s = serde_json::to_string(&val).unwrap();
+        let s = sonic_rs::to_string(&val).unwrap();
         assert_eq!(s, "{\"inner\":{\"0x3e8\":2000,\"0xbb8\":4000}}");
 
-        let deserialized: Value = serde_json::from_str(&s).unwrap();
+        let deserialized: Value = sonic_rs::from_str(&s).unwrap();
         assert_eq!(val, deserialized);
     }
 }

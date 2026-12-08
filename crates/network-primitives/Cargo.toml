@@ -23,7 +23,7 @@ workspace = true
 
 [dependencies]
 alloy-primitives.workspace = true
-alloy-serde.workspace = true
+alloy-serde = { workspace = true, optional = true }
 alloy-eips.workspace = true
 alloy-consensus = { workspace = true, features = ["serde"] }
 
@@ -38,6 +38,7 @@ std = [
 	"alloy-primitives/std",
 	"alloy-consensus/std",
 	"alloy-eips/std",
+	"dep:alloy-serde",
 	"alloy-serde/std",
 	"serde/std"
 ]

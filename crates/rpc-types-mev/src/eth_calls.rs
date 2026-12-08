@@ -504,7 +504,6 @@ mod tests {
     use crate::EthSendBundle;
     use alloy_primitives::{address, b256, bytes};
     use alloy_serde::OtherFields;
-    use serde_json::json;
 
     #[test]
     fn can_deserialize_eth_call_resp() {
@@ -591,7 +590,7 @@ mod tests {
             bundle.refund_tx_hashes.first().unwrap(),
             &b256!("0x4444444444444444444444444444444444444444444444444444444444444444")
         );
-        assert_eq!(bundle.extra_fields.get("customField"), Some(&json!(42)));
+        assert_eq!(bundle.extra_fields.try_get_deserialized::<u64>("customField").unwrap(), 42);
     }
 
     #[test]
@@ -629,7 +628,7 @@ mod tests {
             refund_tx_hashes: vec![b256!(
                 "0x4444444444444444444444444444444444444444444444444444444444444444"
             )],
-            extra_fields: OtherFields::from_iter([("customField", json!(42))]),
+            extra_fields: OtherFields::default().with_value("customField".into(), 42).unwrap(),
         };
         let s = r#"
             {

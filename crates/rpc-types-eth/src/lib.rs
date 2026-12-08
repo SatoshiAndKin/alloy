@@ -41,7 +41,7 @@ pub use index::Index;
 mod log;
 pub use log::*;
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 pub mod pubsub;
 
 mod raw_log;
