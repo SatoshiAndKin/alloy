@@ -35,7 +35,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use sonic_rs::json;
 
     #[derive(Debug, Deserialize, PartialEq)]
     struct TestStruct {
@@ -49,21 +49,21 @@ mod tests {
     #[test]
     fn test_null_as_default_with_null() {
         let json_data = json!({ "value": null });
-        let result: TestStruct = serde_json::from_value(json_data).unwrap();
+        let result: TestStruct = sonic_rs::from_value(&json_data).unwrap();
         assert_eq!(result.value, Vec::<i32>::new());
     }
 
     #[test]
     fn test_null_as_default_with_value() {
         let json_data = json!({ "value": [1, 2, 3] });
-        let result: TestStruct = serde_json::from_value(json_data).unwrap();
+        let result: TestStruct = sonic_rs::from_value(&json_data).unwrap();
         assert_eq!(result.value, vec![1, 2, 3]);
     }
 
     #[test]
     fn test_reject_if_some_with_some() {
         let json_data = json!({ "should_be_none": "unexpected value" });
-        let result: Result<TestStruct, _> = serde_json::from_value(json_data);
+        let result: Result<TestStruct, _> = sonic_rs::from_value(&json_data);
         assert!(result.is_err());
     }
 }

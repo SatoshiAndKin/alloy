@@ -9,11 +9,11 @@ use serde::{
     },
     Serialize, Serializer,
 };
-use serde_json::{Error, Value};
+use sonic_rs::{Error, Value};
 
 /// Removes the top-level keys that `value` serializes to from `map`.
 ///
-/// This removes the same keys as `serde_json::to_value(value)` would produce, but never
+/// This removes the same keys as `sonic_rs::to_value(value)` would produce, but never
 /// serializes the values.
 ///
 /// Returns an error if a map key is not a string. Keys removed up to that point are keys of

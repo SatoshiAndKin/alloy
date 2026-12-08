@@ -1,3 +1,4 @@
+#[cfg(feature = "std")]
 use core::ops::{Deref, DerefMut};
 
 use alloc::vec::Vec;
@@ -5,6 +6,7 @@ use alloy_consensus::{
     BlobTransactionSidecar, BlobTransactionSidecarEip7594, BlobTransactionSidecarVariant,
 };
 use alloy_eips::eip7702::SignedAuthorization;
+#[cfg(feature = "std")]
 use alloy_serde::WithOtherFields;
 
 /// Transaction builder type supporting EIP-4844 transaction fields with both EIP-4844 and EIP-7594
@@ -96,6 +98,7 @@ pub trait TransactionBuilder7702: Default + Sized + Send + Sync + 'static {
     }
 }
 
+#[cfg(feature = "std")]
 impl<T> TransactionBuilder7702 for WithOtherFields<T>
 where
     T: TransactionBuilder7702,
@@ -109,6 +112,7 @@ where
     }
 }
 
+#[cfg(feature = "std")]
 impl<T> TransactionBuilder4844 for WithOtherFields<T>
 where
     T: TransactionBuilder4844,

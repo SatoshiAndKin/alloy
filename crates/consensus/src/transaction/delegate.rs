@@ -328,7 +328,7 @@ mod tests {
         let signed = Signed::new_unchecked(MockTx::new(), Signature::test_signature(), B256::ZERO);
         assert_delegates(&signed, &mock);
         assert_delegates(&Sealed::new_unchecked(MockTx::new(), B256::ZERO), &mock);
-        #[cfg(feature = "serde")]
+        #[cfg(all(feature = "std", feature = "serde"))]
         assert_delegates(&alloy_serde::WithOtherFields::new(MockTx::new()), &mock);
         assert_delegates(&Either::<MockTx, MockTx>::Left(MockTx::new()), &mock);
         assert_delegates(&Either::<MockTx, MockTx>::Right(MockTx::new()), &mock);

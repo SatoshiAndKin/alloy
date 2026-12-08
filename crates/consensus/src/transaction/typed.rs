@@ -418,7 +418,7 @@ impl<Eip4844: SignableTransaction<Signature>> SignableTransaction<Signature>
     }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 impl<Eip4844, T: From<EthereumTypedTransaction<Eip4844>>> From<EthereumTypedTransaction<Eip4844>>
     for alloy_serde::WithOtherFields<T>
 {
@@ -427,7 +427,7 @@ impl<Eip4844, T: From<EthereumTypedTransaction<Eip4844>>> From<EthereumTypedTran
     }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 impl<Eip4844, T> From<EthereumTxEnvelope<Eip4844>> for alloy_serde::WithOtherFields<T>
 where
     T: From<EthereumTxEnvelope<Eip4844>>,

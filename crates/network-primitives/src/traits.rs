@@ -2,6 +2,7 @@ use crate::{BlockTransactions, InclusionInfo};
 use alloy_consensus::{BlockHeader, Transaction};
 use alloy_eips::BlockNumHash;
 use alloy_primitives::{Address, BlockHash, TxHash, B256};
+#[cfg(feature = "std")]
 use alloy_serde::WithOtherFields;
 
 /// Error returned when a transaction failed.
@@ -218,6 +219,7 @@ pub trait BlockResponse {
     /// root.
     fn transactions_mut(&mut self) -> &mut BlockTransactions<Self::Transaction>;
 
+    #[cfg(feature = "std")]
     /// Returns flattened chain- or client-specific RPC fields when they were retained.
     ///
     /// The default is `None`. A [`WithOtherFields`] response returns `Some` even when its map is
@@ -227,6 +229,7 @@ pub trait BlockResponse {
     }
 }
 
+#[cfg(feature = "std")]
 impl<T: TransactionResponse> TransactionResponse for WithOtherFields<T> {
     fn tx_hash(&self) -> TxHash {
         self.inner.tx_hash()
@@ -249,6 +252,7 @@ impl<T: TransactionResponse> TransactionResponse for WithOtherFields<T> {
     }
 }
 
+#[cfg(feature = "std")]
 impl<T: ReceiptResponse> ReceiptResponse for WithOtherFields<T> {
     fn contract_address(&self) -> Option<Address> {
         self.inner.contract_address()
@@ -307,6 +311,7 @@ impl<T: ReceiptResponse> ReceiptResponse for WithOtherFields<T> {
     }
 }
 
+#[cfg(feature = "std")]
 impl<T: BlockResponse> BlockResponse for WithOtherFields<T> {
     type Header = T::Header;
     type Transaction = T::Transaction;
@@ -328,6 +333,7 @@ impl<T: BlockResponse> BlockResponse for WithOtherFields<T> {
     }
 }
 
+#[cfg(feature = "std")]
 impl<T: HeaderResponse> HeaderResponse for WithOtherFields<T> {
     fn hash(&self) -> BlockHash {
         self.inner.hash()

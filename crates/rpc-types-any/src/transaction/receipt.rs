@@ -107,7 +107,7 @@ impl AnyTransactionReceipt {
 
     /// Deserializes the unknown fields into a concrete type.
     #[inline]
-    pub fn deserialize_other<T>(&self) -> Result<T, serde_json::Error>
+    pub fn deserialize_other<T>(&self) -> Result<T, sonic_rs::Error>
     where
         T: serde::de::DeserializeOwned,
     {
@@ -336,7 +336,7 @@ mod test {
             "l1GasUsed": "0x800"
         }
         "#;
-        let receipt = serde_json::from_str::<AnyTransactionReceipt>(receipt_json).unwrap();
+        let receipt = sonic_rs::from_str::<AnyTransactionReceipt>(receipt_json).unwrap();
 
         assert_eq!(
             receipt.transaction_hash,
@@ -399,7 +399,7 @@ mod test {
             "l1BlockNumber": "0x1323b96"
         }
         "#;
-        let receipt = serde_json::from_str::<AnyTransactionReceipt>(receipt_json).unwrap();
+        let receipt = sonic_rs::from_str::<AnyTransactionReceipt>(receipt_json).unwrap();
 
         assert_eq!(
             receipt.transaction_hash,

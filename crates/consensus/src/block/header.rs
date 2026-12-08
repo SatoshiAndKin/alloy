@@ -936,7 +936,7 @@ impl BlockHeader for Header {
     }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 impl<T: BlockHeader> BlockHeader for alloy_serde::WithOtherFields<T> {
     fn parent_hash(&self) -> B256 {
         self.inner.parent_hash()

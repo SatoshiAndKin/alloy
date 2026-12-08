@@ -640,14 +640,14 @@ pub enum BlockError {
     RlpDecodeRawBlock(alloy_rlp::Error),
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 impl<T, H> From<Block<T, H>> for alloy_serde::WithOtherFields<Block<T, H>> {
     fn from(inner: Block<T, H>) -> Self {
         Self { inner, other: Default::default() }
     }
 }
 
-#[cfg(feature = "serde")]
+#[cfg(all(feature = "std", feature = "serde"))]
 impl From<Header> for alloy_serde::WithOtherFields<Header> {
     fn from(inner: Header) -> Self {
         Self { inner, other: Default::default() }

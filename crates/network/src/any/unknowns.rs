@@ -1,3 +1,5 @@
+use sonic_rs::JsonValueTrait;
+
 use core::fmt;
 use std::sync::OnceLock;
 

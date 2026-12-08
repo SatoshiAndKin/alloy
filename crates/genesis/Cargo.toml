@@ -34,6 +34,8 @@ serde_with = { workspace = true, optional = true }
 # borsh
 borsh = { workspace = true, optional = true, features = ["derive"] }
 
+sonic-rs = { workspace = true, optional = true }
+
 [dev-dependencies]
 bincode = { workspace = true, features = ["serde"] }
 serde_json.workspace = true
@@ -42,6 +44,7 @@ serde_json.workspace = true
 account-ext = ["alloy-trie/account-ext", "alloy-trie/serde"]
 default = ["std"]
 std = [
+	"dep:sonic-rs",
 	"alloy-primitives/std",
 	"alloy-serde/std",
 	"serde/std",

@@ -22,13 +22,13 @@ struct Request {
     limit: Option<u64>,
 }
 
-let request: Request = serde_json::from_str(r#"{"block":"0x2a"}"#)?;
+let request: Request = sonic_rs::from_str(r#"{"block":"0x2a"}"#)?;
 assert_eq!(request, Request { block: 42, limit: None });
 assert_eq!(
-    serde_json::to_string(&Request { block: 42, limit: Some(16) })?,
+    sonic_rs::to_string(&Request { block: 42, limit: Some(16) })?,
     r#"{"block":"0x2a","limit":"0x10"}"#,
 );
-# Ok::<(), serde_json::Error>(())
+# Ok::<(), sonic_rs::Error>(())
 ```
 
 For deserialization-only helpers such as [`null_as_default`], use
