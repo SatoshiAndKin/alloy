@@ -80,12 +80,10 @@ extern crate tracing;
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use std::fmt::Debug;
 
-pub mod codec;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+use getrandom as _;
 
-// Cargo features are additive. The default backend remains a manifest dependency
-// when the Sonic feature selects different code.
-#[cfg(all(feature = "sonic-rs", any(target_arch = "aarch64", target_arch = "x86_64")))]
-use serde_json as _;
+pub mod codec;
 
 mod common;
 pub use common::Id;

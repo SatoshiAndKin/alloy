@@ -24,15 +24,16 @@ workspace = true
 [dependencies]
 alloy-primitives = { workspace = true, features = ["std", "serde", "map"] }
 serde.workspace = true
-serde_json = { workspace = true, features = ["std", "raw_value"] }
+sonic-rs.workspace = true
 thiserror = { workspace = true, features = ["std"] }
 tracing.workspace = true
 alloy-sol-types.workspace = true
 http.workspace = true
 
 [features]
-sonic-rs = ["dep:sonic-rs"]
+sonic-rs = []
 sonic-rs-avx512 = ["sonic-rs", "sonic-rs/avx512"]
 
-[target.'cfg(any(target_arch = "aarch64", target_arch = "x86_64"))'.dependencies]
-sonic-rs = { workspace = true, optional = true }
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+# Sonic's hash tables need the browser entropy backend.
+getrandom = { version = "0.3", features = ["wasm_js"] }

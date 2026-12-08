@@ -213,7 +213,6 @@ impl<'de> Deserialize<'de> for PubSubItem {
 mod tests {
     use super::*;
     use crate::{EthNotification, PubSubItem, SubId};
-    use serde_json::json;
 
     #[test]
     fn deserializer_test() {
@@ -237,15 +236,8 @@ mod tests {
 
     #[test]
     fn eth_notification_header() {
-        let header = json!({
-            "subscription": "0x123",
-            "result": {
-                "difficulty": "0xabc",
-                "uncles": []
-            }
-        });
-
-        let notification: EthNotification = crate::codec::from_str(&header.to_string()).unwrap();
+        let header = r#"{"subscription":"0x123","result":{"difficulty":"0xabc","uncles":[]}}"#;
+        let notification: EthNotification = crate::codec::from_str(header).unwrap();
         assert_eq!(notification.subscription, SubId::Number(U256::from(0x123)));
         assert_eq!(notification.result.get(), r#"{"difficulty":"0xabc","uncles":[]}"#);
     }

@@ -1,40 +1,7 @@
-//! JSON types and operations selected by the JSON-RPC backend.
+//! Sonic JSON types and operations for JSON-RPC.
 
-#[cfg(not(all(feature = "sonic-rs", any(target_arch = "aarch64", target_arch = "x86_64"))))]
-pub use serde_json::{
-    from_reader, from_slice, from_str, json, to_string, to_value, to_vec, to_writer,
-    value::{to_raw_value, RawValue},
-    Deserializer, Error, Result, Value,
-};
-
-#[cfg(all(feature = "sonic-rs", any(target_arch = "aarch64", target_arch = "x86_64")))]
 mod sonic;
-
-#[cfg(all(feature = "sonic-rs", any(target_arch = "aarch64", target_arch = "x86_64")))]
 pub use sonic::*;
-
-/// Searches a JSON string or object for a matching string.
-#[cfg(not(all(feature = "sonic-rs", any(target_arch = "aarch64", target_arch = "x86_64"))))]
-pub fn find_object_string<T>(value: &Value, f: impl Fn(&str) -> Option<T> + Copy) -> Option<T> {
-    match value {
-        Value::String(text) => f(text),
-        Value::Object(object) => object.values().find_map(|value| find_object_string(value, f)),
-        _ => None,
-    }
-}
-
-/// Reads the first JSON value and permits trailing text.
-#[cfg(not(all(feature = "sonic-rs", any(target_arch = "aarch64", target_arch = "x86_64"))))]
-pub fn first_value<'a, T: serde::Deserialize<'a>>(text: &'a str) -> Option<T> {
-    Deserializer::from_str(text).into_iter().next()?.ok()
-}
-
-/// Decodes the first JSON value and returns its end offset.
-#[cfg(not(all(feature = "sonic-rs", any(target_arch = "aarch64", target_arch = "x86_64"))))]
-pub fn decode_prefix<T: serde::de::DeserializeOwned>(input: &[u8]) -> Option<Result<(T, usize)>> {
-    let mut stream = Deserializer::from_slice(input).into_iter();
-    stream.next().map(|result| result.map(|value| (value, stream.byte_offset())))
-}
 
 /// Reads, constructs, and updates generic JSON values.
 pub mod dom {
@@ -46,7 +13,6 @@ pub mod dom {
         Ok(T::deserialize(value)?)
     }
 
-    #[cfg(all(feature = "sonic-rs", any(target_arch = "aarch64", target_arch = "x86_64")))]
     use sonic_rs::{JsonContainerTrait, JsonValueMutTrait, JsonValueTrait};
 
     /// Returns true if the value is JSON null.
@@ -77,16 +43,7 @@ pub mod dom {
             && alternate.is_none_or(|key| value.get(key).is_none_or(is_null))
         {
             if let Some(object) = value.as_object_mut() {
-                #[cfg(all(
-                    feature = "sonic-rs",
-                    any(target_arch = "aarch64", target_arch = "x86_64")
-                ))]
                 object.insert(key, Value::from(text.as_str()));
-                #[cfg(not(all(
-                    feature = "sonic-rs",
-                    any(target_arch = "aarch64", target_arch = "x86_64")
-                )))]
-                object.insert(key.to_owned(), Value::from(text));
             }
         }
     }
@@ -103,12 +60,6 @@ pub mod dom {
             None
         }
     }
-}
-
-/// Returns true when the decoder reached the end of the input before reporting an error.
-#[cfg(not(all(feature = "sonic-rs", any(target_arch = "aarch64", target_arch = "x86_64"))))]
-pub fn error_at_end(error: &Error, buf: &[u8]) -> bool {
-    line_start(error.line(), buf) + error.column() == buf.len()
 }
 
 fn line_start(line: usize, buf: &[u8]) -> usize {
