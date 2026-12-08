@@ -424,7 +424,7 @@ dependencies = [
  "derive_more",
  "futures-utils-wasm",
  "serde",
- "serde_json",
+ "sonic-rs",
  "thiserror 2.0.21",
 ]
 
