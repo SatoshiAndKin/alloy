@@ -14,4 +14,4 @@ updates:
     multi-ecosystem-group: weekly-dependencies
     cooldown:
       # Buffer the scanner's seven-day minimum: Dependabot reads date-only tag metadata.
-      default-days: 8
+      default-days: 3
