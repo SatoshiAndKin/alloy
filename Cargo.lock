@@ -199,17 +199,17 @@ dependencies = [
 name = "alloy-contract"
 version = "2.7.0"
 dependencies = [
- "alloy-consensus 2.7.0",
+ "alloy-consensus 2.7.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "alloy-dyn-abi",
  "alloy-json-abi",
- "alloy-network 2.7.0",
- "alloy-network-primitives 2.7.0",
- "alloy-node-bindings 2.7.0",
+ "alloy-network 2.7.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "alloy-network-primitives 2.7.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "alloy-node-bindings 2.7.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "alloy-primitives",
  "alloy-provider",
  "alloy-pubsub",
- "alloy-rpc-types-eth 2.7.0",
- "alloy-signer-local 2.7.0",
+ "alloy-rpc-types-eth 2.7.0 (registry+https://github.com/rust-lang/crates.io-index)",
+ "alloy-signer-local 2.7.0 (registry+https://github.com/rust-lang/crates.io-index)",
  "alloy-sol-types",
  "alloy-transport",
  "futures",
