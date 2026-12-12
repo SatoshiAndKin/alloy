@@ -41,7 +41,7 @@ hyper-util = { workspace = true, features = ["full"], optional = true }
 hyper-tls = { workspace = true, optional = true }
 
 # auth layer
-alloy-rpc-types-engine = { workspace = true, optional = true }
+alloy-rpc-types-engine = { version = "=2.7.0", default-features = false, optional = true }
 http = { workspace = true, optional = true }
 jsonwebtoken = { workspace = true, optional = true }
 

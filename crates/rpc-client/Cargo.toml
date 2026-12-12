@@ -51,7 +51,7 @@ wasmtimer.workspace = true
 
 [dev-dependencies]
 alloy-primitives.workspace = true
-alloy-node-bindings.workspace = true
+alloy-node-bindings = { version = "=2.7.0", default-features = false }
 alloy-transport-ipc.workspace = true
 alloy-transport-ws = { workspace = true, features = ["aws-lc-rs"] }
 
