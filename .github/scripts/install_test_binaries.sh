@@ -39,8 +39,8 @@ install_geth() {
             ;;
         *)
             NAME="geth-windows-amd64-$GETH_BUILD"
-            curl -so $NAME.zip "https://gethstore.blob.core.windows.net/builds/$NAME.zip"
-            unzip $NAME.zip
+            curl -fsSL -o "$NAME.zip" "https://gethstore.blob.core.windows.net/builds/$NAME.zip"
+            GETH_ARCHIVE="$NAME.zip" powershell.exe -NoProfile -NonInteractive -Command 'Expand-Archive -LiteralPath $env:GETH_ARCHIVE -DestinationPath . -ErrorAction Stop'
             mv -f "$NAME/geth.exe" ./
             rm -rf "$NAME" "$NAME.zip"
             ;;
