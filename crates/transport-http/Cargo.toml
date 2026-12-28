@@ -23,8 +23,8 @@ rustdoc-args = [
 workspace = true
 
 [dependencies]
-alloy-json-rpc = { workspace = true, optional = true }
-alloy-transport.workspace = true
+alloy-json-rpc = { version = "2.5.0", default-features = false, optional = true }
+alloy-transport = { version = "2.5.0", default-features = false }
 
 itertools.workspace = true
 serde_json = { workspace = true, optional = true }
@@ -43,7 +43,7 @@ hyper-util = { workspace = true, features = ["full"], optional = true }
 hyper-tls = { workspace = true, optional = true }
 
 # auth layer
-alloy-rpc-types-engine = { workspace = true, optional = true }
+alloy-rpc-types-engine = { version = "2.5.0", default-features = false, optional = true }
 jsonwebtoken = { workspace = true, optional = true }
 
 # trace propagation

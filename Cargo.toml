@@ -173,3 +173,10 @@ ci_info = "0.14.14"
 similar-asserts = "1.5"
 tempfile = "3.20"
 tower-http = "0.6.1"
+
+# Use the in-tree RPC types when building this workspace. Applications that
+# patch just alloy-transport-http must share their registry RPC types.
+[patch.crates-io]
+alloy-json-rpc = { path = "crates/json-rpc" }
+alloy-transport = { path = "crates/transport" }
+alloy-rpc-types-engine = { path = "crates/rpc-types-engine" }
