@@ -247,6 +247,20 @@ mod tests {
     }
 
     #[test]
+    fn serde_json_marker_cannot_inject_raw_values() {
+        // `serde_json::Value` reads an object keyed by this marker as an embedded raw value, so
+        // the raw text could serialize to blocks and calls that `parse` never counted.
+        for input in [
+            r#"{"$serde_json::private::RawValue":"metadata","blockStateCalls":[]}"#,
+            r#"{"blockStateCalls":[{"calls":[{"$serde_json::private::RawValue":"{}"}]}]}"#,
+        ] {
+            let raw = sonic_rs::from_str::<RawSimulatePayload>(input).unwrap();
+            assert_eq!(sonic_rs::to_string(&raw).unwrap(), input);
+            assert!(serde_json::from_str::<RawSimulatePayload>(input).is_err());
+        }
+    }
+
+    #[test]
     fn rejects_trailing_input() {
         let input = r#"{"blockStateCalls":[]} {}"#;
         let err = parse_str::<TransactionRequest>(input, 1, 1).unwrap_err();
