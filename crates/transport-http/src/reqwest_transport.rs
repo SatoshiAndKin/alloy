@@ -37,11 +37,16 @@ impl Http<Client> {
 
     #[instrument(name = "request", skip_all, fields(method_names = %req.method_names().take(3).format(", ").to_string()))]
     async fn do_reqwest(self, req: RequestPacket) -> TransportResult<ResponsePacket> {
+        // RequestPacket already holds encoded JSON. Send it verbatim even
+        // when the HTTP client uses a different JSON codec.
+        let headers = req.headers();
+        let body = req.serialize().map_err(TransportError::ser_err)?;
         let resp = self
             .client
             .post(self.url)
-            .json(&req)
-            .headers(req.headers())
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .headers(headers)
+            .body(String::from(Box::<str>::from(body)))
             .send()
             .await
             .map_err(|err| TransportErrorKind::custom(err.without_url()))?;

@@ -179,3 +179,9 @@ tower-http = "0.6.1"
 blst.opt-level = 3
 c-kzg.opt-level = 3
 secp256k1-sys.opt-level = 3
+
+# Keep workspace builds on local RPC types while registry consumers share theirs.
+[patch.crates-io]
+alloy-json-rpc = { path = "crates/json-rpc" }
+alloy-transport = { path = "crates/transport" }
+alloy-rpc-types-engine = { path = "crates/rpc-types-engine" }
