@@ -74,7 +74,7 @@ impl OtherFields {
         &self,
         key: impl AsRef<str>,
     ) -> Option<Result<V, Error>> {
-        self.inner.get(key.as_ref()).map(sonic_rs::from_value)
+        self.inner.get(key.as_ref()).map(V::deserialize)
     }
 
     /// Returns the deserialized value of the field.

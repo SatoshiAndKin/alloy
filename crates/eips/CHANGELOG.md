@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.9.1](https://github.com/alloy-rs/alloy/releases/tag/v2.9.1) - 2026-12-22
+
+### Features
+
+- [eips] Return the cells computed by validate ([#4679](https://github.com/alloy-rs/alloy/issues/4679))
+
+## [2.9.0](https://github.com/alloy-rs/alloy/releases/tag/v2.9.0) - 2026-12-16
+
+### Bug Fixes
+
+- [consensus] Align EIP-8141 proof transactions ([#4646](https://github.com/alloy-rs/alloy/issues/4646))
+
+### Performance
+
+- [eips] Compare SystemContract names without allocating ([#4659](https://github.com/alloy-rs/alloy/issues/4659))
+
+## [2.8.0](https://github.com/alloy-rs/alloy/releases/tag/v2.8.0) - 2026-12-08
+
+### Bug Fixes
+
+- [eips] Enforce SSZ bounds when deserializing blob proof JSON ([#4608](https://github.com/alloy-rs/alloy/issues/4608))
+- [eips] Check the blob count before computing cells in EIP-7594 validate ([#4640](https://github.com/alloy-rs/alloy/issues/4640))
+
+### Performance
+
+- [eips] Copy data cells instead of extending blobs ([#4642](https://github.com/alloy-rs/alloy/issues/4642))
+
 ## [2.7.0](https://github.com/alloy-rs/alloy/releases/tag/v2.7.0) - 2026-12-01
 
 ### Bug Fixes

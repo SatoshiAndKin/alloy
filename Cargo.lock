@@ -68,7 +68,7 @@ checksum = "683d7910e743518b0e34f1186f92494becacb047c7b6bf616c96772180fef923"
 
 [[package]]
 name = "alloy"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-contract",
@@ -112,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-consensus"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-eips",
  "alloy-primitives",
@@ -141,7 +141,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-consensus-any"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-eips",
@@ -156,7 +156,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-contract"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-dyn-abi",
@@ -178,7 +178,6 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
- "wasmtimer",
 ]
 
 [[package]]
@@ -242,7 +241,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-eip5792"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-primitives",
  "alloy-serde",
@@ -252,7 +251,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-eip7547"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-primitives",
  "alloy-rpc-types-engine",
@@ -295,9 +294,9 @@ dependencies = [
 
 [[package]]
 name = "alloy-eip8141"
-version = "0.2.0"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0a572d235bdc2034d1d25d12116f6ce12210cbff7e9ab987763f0f3d2bfcbf82"
+checksum = "a659a9ecc3839986f494ecad30d657a2c772ca26e82119939cf5b842218acad3"
 dependencies = [
  "alloy-primitives",
  "alloy-rlp",
@@ -309,7 +308,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-eips"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-eip2124",
  "alloy-eip2930",
@@ -337,7 +336,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-ens"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-contract",
  "alloy-json-rpc",
@@ -352,7 +351,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-genesis"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-eips",
  "alloy-primitives",
@@ -392,7 +391,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-json-rpc"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-primitives",
  "alloy-sol-types",
@@ -406,7 +405,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-network"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-consensus-any",
@@ -430,7 +429,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-network-primitives"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-eips",
@@ -442,7 +441,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-node-bindings"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-genesis",
  "alloy-hardforks",
@@ -498,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-provider"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-chains",
  "alloy-consensus",
@@ -538,7 +537,7 @@ dependencies = [
  "futures-utils-wasm",
  "http",
  "http-body-util",
- "itertools 0.14.0",
+ "itertools 0.13.0",
  "lru",
  "parking_lot",
  "pin-project",
@@ -553,12 +552,11 @@ dependencies = [
  "tower-http",
  "tracing",
  "url",
- "wasmtimer",
 ]
 
 [[package]]
 name = "alloy-pubsub"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-json-rpc",
  "alloy-primitives",
@@ -573,7 +571,6 @@ dependencies = [
  "tokio-stream",
  "tower",
  "tracing",
- "wasmtimer",
 ]
 
 [[package]]
@@ -600,7 +597,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-client"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-json-rpc",
  "alloy-node-bindings",
@@ -624,12 +621,11 @@ dependencies = [
  "tower",
  "tracing",
  "url",
- "wasmtimer",
 ]
 
 [[package]]
 name = "alloy-rpc-types"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-primitives",
  "alloy-rpc-types-admin",
@@ -650,7 +646,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-types-admin"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-genesis",
  "alloy-primitives",
@@ -661,7 +657,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-types-anvil"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-primitives",
  "alloy-rpc-types-eth",
@@ -673,7 +669,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-types-any"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus-any",
  "alloy-network-primitives",
@@ -686,7 +682,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-types-beacon"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-eips",
  "alloy-primitives",
@@ -705,7 +701,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-types-debug"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-primitives",
  "alloy-rlp",
@@ -717,7 +713,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-types-engine"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-eips",
@@ -742,7 +738,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-types-eth"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-consensus-any",
@@ -758,7 +754,7 @@ dependencies = [
  "assert_matches",
  "bincode",
  "criterion",
- "itertools 0.14.0",
+ "itertools 0.13.0",
  "rand 0.8.8",
  "rmp-serde",
  "serde",
@@ -771,7 +767,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-types-mev"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-eips",
@@ -787,7 +783,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-types-tenderly"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-dyn-abi",
@@ -800,7 +796,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-types-trace"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-primitives",
  "alloy-rpc-types-eth",
@@ -815,7 +811,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-rpc-types-txpool"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-primitives",
  "alloy-rpc-types-eth",
@@ -827,7 +823,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-serde"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-primitives",
  "arbitrary",
@@ -840,7 +836,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-signer"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-dyn-abi",
  "alloy-primitives",
@@ -858,7 +854,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-signer-aws"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-network",
@@ -876,7 +872,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-signer-azure"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-network",
@@ -895,7 +891,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-signer-gcp"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-network",
@@ -912,7 +908,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-signer-ledger"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-dyn-abi",
@@ -934,7 +930,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-signer-local"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-dyn-abi",
@@ -960,7 +956,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-signer-tempo"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-primitives",
  "alloy-signer-local",
@@ -974,7 +970,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-signer-trezor"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-dyn-abi",
@@ -995,7 +991,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-signer-turnkey"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-consensus",
  "alloy-network",
@@ -1079,7 +1075,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-transport"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-json-rpc",
  "alloy-primitives",
@@ -1089,8 +1085,10 @@ dependencies = [
  "futures",
  "futures-utils-wasm",
  "governor",
+ "js-sys",
  "parking_lot",
  "percent-encoding",
+ "pin-project",
  "serde",
  "serde_json",
  "thiserror 2.0.21",
@@ -1098,13 +1096,14 @@ dependencies = [
  "tower",
  "tracing",
  "url",
+ "wasm-bindgen",
  "wasm-bindgen-futures",
- "wasmtimer",
+ "wasm-bindgen-test",
 ]
 
 [[package]]
 name = "alloy-transport-http"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-json-rpc",
  "alloy-rpc-types-engine",
@@ -1114,7 +1113,7 @@ dependencies = [
  "hyper",
  "hyper-tls",
  "hyper-util",
- "itertools 0.14.0",
+ "itertools 0.13.0",
  "jsonwebtoken 10.4.0",
  "opentelemetry",
  "opentelemetry-http",
@@ -1129,7 +1128,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-transport-ipc"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-json-rpc",
  "alloy-pubsub",
@@ -1150,7 +1149,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-transport-ws"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "alloy-pubsub",
  "alloy-transport",
@@ -1188,7 +1187,7 @@ dependencies = [
 
 [[package]]
 name = "alloy-tx-macros"
-version = "2.7.0"
+version = "2.9.1"
 dependencies = [
  "darling 0.24.1",
  "proc-macro2",
@@ -3231,13 +3230,13 @@ dependencies = [
 
 [[package]]
 name = "ecdsa"
-version = "0.17.0"
+version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0681a4fc24c767085329728d8dfba959af91228aa4610cca4f8ce317ba46ae0"
+checksum = "b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53"
 dependencies = [
  "der 0.8.2",
  "digest 0.11.3",
- "elliptic-curve 0.14.1",
+ "elliptic-curve 0.14.3",
  "rfc6979 0.6.0",
  "signature 3.0.0",
  "spki 0.8.1",
@@ -3333,9 +3332,9 @@ dependencies = [
 
 [[package]]
 name = "elliptic-curve"
-version = "0.14.1"
+version = "0.14.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9d65aa39b3a5c1c9c1b745c9a019234bb7a21b77abcb4f4d266d706e2d577d65"
+checksum = "900f37e7e18d74a2347389af6cd69e3a30d5cc9e697f40004865679aa75e9c7c"
 dependencies = [
  "base16ct 1.0.0",
  "crypto-bigint 0.7.10",
@@ -4805,8 +4804,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "93f50113171a713f4a4231ef82eb26703607139b35dcb56241f0ceab2ae1f7d8"
 dependencies = [
  "cpubits",
- "ecdsa 0.17.0",
- "elliptic-curve 0.14.1",
+ "ecdsa 0.17.1",
+ "elliptic-curve 0.14.3",
  "primeorder 0.14.0",
  "sha2 0.11.0",
  "wnaf",
@@ -4984,6 +4983,16 @@ name = "mime"
 version = "0.3.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a"
+
+[[package]]
+name = "minicov"
+version = "0.3.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4869b6a491569605d66d3952bcdf03df789e5b536e5f0cf7758a7f08a55ae24d"
+dependencies = [
+ "cc",
+ "walkdir",
+]
 
 [[package]]
 name = "miniz_oxide"
@@ -5589,7 +5598,7 @@ version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5c9f42978c78a00e3d68f69fc03e57a234debae69da4020a4fb588fcdcd07b06"
 dependencies = [
- "elliptic-curve 0.14.1",
+ "elliptic-curve 0.14.3",
  "once_cell",
  "primefield",
  "serdect 0.4.3",
@@ -6402,9 +6411,9 @@ dependencies = [
 
 [[package]]
 name = "rustix"
-version = "1.1.5"
+version = "1.1.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "891efababe418670775f199f0d233d84843c227a0949a883ce15b37c78d6629d"
+checksum = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
 dependencies = [
  "bitflags 2.13.2",
  "errno",
@@ -8193,6 +8202,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "wasm-bindgen-test"
+version = "0.3.79"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ae7499dfd45780a0a91d7ee6bb9ac51970a4479a41a89da443fdda5a39547d42"
+dependencies = [
+ "async-trait",
+ "cast",
+ "js-sys",
+ "libm",
+ "minicov",
+ "nu-ansi-term",
+ "num-traits",
+ "oorandom",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "wasm-bindgen-test-macro",
+ "wasm-bindgen-test-shared",
+]
+
+[[package]]
+name = "wasm-bindgen-test-macro"
+version = "0.3.79"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b84b5ac638bfb168196a1a461fcc8f46a294a18b1b6be52133b4e0db122cc9f"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
+
+[[package]]
+name = "wasm-bindgen-test-shared"
+version = "0.2.129"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4f692aa943ccd88363733b77063f32cfed5bc6cbea8e6e8b251b302f881606fe"
+
+[[package]]
 name = "wasm-streams"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -8203,20 +8251,6 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
-]
-
-[[package]]
-name = "wasmtimer"
-version = "0.4.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1c598d6b99ea013e35844697fc4670d08339d5cda15588f193c6beedd12f644b"
-dependencies = [
- "futures",
- "js-sys",
- "parking_lot",
- "pin-utils",
- "slab",
- "wasm-bindgen",
 ]
 
 [[package]]

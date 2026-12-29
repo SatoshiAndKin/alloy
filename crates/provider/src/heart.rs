@@ -25,10 +25,7 @@ use tokio::{
 };
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-use wasmtimer::{
-    std::Instant,
-    tokio::{interval, sleep_until},
-};
+use alloy_transport::time::{interval, sleep_until, Instant};
 
 #[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
 use {
@@ -246,7 +243,8 @@ impl<N: Network> PendingTransactionBuilder<N> {
         let mut interval = if required_confirmations > 1 {
             None
         } else {
-            Some(interval(self.provider.client().poll_interval()))
+            // `interval` panics on a zero period, which `set_poll_interval` allows.
+            Some(interval(self.provider.client().poll_interval().max(Duration::from_millis(1))))
         };
 
         loop {
@@ -857,8 +855,11 @@ impl<N: Network, S: Stream<Item = N::BlockResponse> + Unpin + 'static> Heartbeat
                     },
 
                     // Wake up to handle new blocks.
-                    Some(block) = self.stream.next() => {
-                        self.handle_new_block(block);
+                    block = self.stream.next() => match block {
+                        Some(block) => self.handle_new_block(block),
+                        // No block can confirm a transaction any more. Dropping the watchers
+                        // fails them, instead of letting them wait forever.
+                        None => break 'shutdown,
                     },
 
                     // This arm ensures we always wake up to reap timeouts,
