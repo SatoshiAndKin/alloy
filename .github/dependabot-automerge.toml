@@ -1,0 +1,2 @@
+required_test_checks = ["ci success"]
+test_workflows = [".github/workflows/ci.yml"]

@@ -1,0 +1,48 @@
+name: Dependabot release gate
+
+on:
+  workflow_run:
+    workflows: ["CI", "Scan GitHub Actions"]
+    types: [completed]
+  schedule:
+    - cron: "23,53 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: dependabot-release-gate
+  cancel-in-progress: false
+
+jobs:
+  check-and-merge:
+    if: >-
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      (github.event_name != 'workflow_run' ||
+       (github.event.workflow_run.event == 'pull_request' &&
+        startsWith(github.event.workflow_run.head_branch, 'dependabot/')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+      checks: read
+      pull-requests: write
+      statuses: read
+    steps:
+      # Run only reviewed default-branch code. The PR comes from the GitHub API
+      # as data and never supplies executable files, dependencies or caches.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Install the pinned YAML parser
+        run: |
+          printf '%s\n' 'ruamel.yaml==0.19.1 --hash=sha256:27592957fedf6e0b62f281e96effd28043345e0e66001f97683aa9a40c667c93' > "$RUNNER_TEMP/gate-requirements.txt"
+          python3 -m venv "$RUNNER_TEMP/gate-python"
+          "$RUNNER_TEMP/gate-python/bin/pip" install --require-hashes --only-binary=:all: -r "$RUNNER_TEMP/gate-requirements.txt"
+      - name: Check release age and current advisories before merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          "$RUNNER_TEMP/gate-python/bin/python" .github/scripts/dependabot_automerge.py "$GITHUB_REPOSITORY" --apply
