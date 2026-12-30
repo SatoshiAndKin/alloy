@@ -1,9 +1,6 @@
 name: Dependabot release gate
 
 on:
-  workflow_run:
-    workflows: ["CI", "Scan GitHub Actions"]
-    types: [completed]
   schedule:
     - cron: "23,53 * * * *"
   workflow_dispatch:
@@ -16,11 +13,7 @@ concurrency:
 
 jobs:
   check-and-merge:
-    if: >-
-      github.ref == 'refs/heads/main' && github.ref_protected &&
-      (github.event_name != 'workflow_run' ||
-       (github.event.workflow_run.event == 'pull_request' &&
-        startsWith(github.event.workflow_run.head_branch, 'dependabot/')))
+    if: github.ref == 'refs/heads/main' && github.ref_protected
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
