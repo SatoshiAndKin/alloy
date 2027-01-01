@@ -5,10 +5,10 @@ use alloy_transport::TransportResult;
 use std::{fmt, time::Duration};
 use tokio::sync::oneshot;
 
-#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
-pub(crate) use std::time::Instant;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub(crate) use alloy_transport::time::Instant;
+#[cfg(not(all(target_family = "wasm", target_os = "unknown")))]
+pub(crate) use std::time::Instant;
 
 pub(crate) type DispatchObserver = Box<dyn FnOnce(Duration, Duration) + Send>;
 

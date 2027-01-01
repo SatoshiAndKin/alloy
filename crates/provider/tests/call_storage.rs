@@ -317,11 +317,10 @@ fn preparation_and_reply_failures_preserve_the_error_without_mapping() {
     for (method, expected) in
         [("eth_call", "caller preparation failed"), ("eth_estimateGas", "caller reply failed")]
     {
-        let mut future = std::pin::pin!(
-            EthCall::new(FailingCaller, method, request())
-                .map_resp(|_| panic!("errors must not invoke the response mapper"))
-                .into_future(),
-        );
+        let future = EthCall::new(FailingCaller, method, request())
+            .map_resp(|_| panic!("errors must not invoke the response mapper"))
+            .into_future();
+        let mut future = std::pin::pin!(future);
         let mut context = Context::from_waker(futures::task::noop_waker_ref());
         let Poll::Ready(Err(error)) = future.as_mut().poll(&mut context) else {
             panic!("original error must be returned immediately")
