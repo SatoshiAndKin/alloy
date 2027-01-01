@@ -317,7 +317,7 @@ fn preparation_and_reply_failures_preserve_the_error_without_mapping() {
     for (method, expected) in
         [("eth_call", "caller preparation failed"), ("eth_estimateGas", "caller reply failed")]
     {
-        let mut future = Box::pin(
+        let mut future = std::pin::pin!(
             EthCall::new(FailingCaller, method, request())
                 .map_resp(|_| panic!("errors must not invoke the response mapper"))
                 .into_future(),
