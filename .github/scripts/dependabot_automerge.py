@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import tomllib
+from datetime import UTC, datetime
 from pathlib import PurePosixPath
 from urllib.parse import quote
 
@@ -173,7 +174,14 @@ def check_manifest(path: str, original: str, changed: str, paths: set[str]) -> N
         raise ValueError("Manifest changes more than dependencies")
 
 
-def scan(repository: str, base: str, head: str, files: list[dict], total: int) -> None:
+def scan(
+    repository: str,
+    base: str,
+    head: str,
+    files: list[dict],
+    total: int,
+    opened_at: datetime,
+) -> None:
     if len(files) != total or not files:
         raise ValueError("GitHub did not return the complete PR diff")
     paths = {change["filename"] for change in files}
@@ -192,7 +200,11 @@ def scan(repository: str, base: str, head: str, files: list[dict], total: int) -
         else:
             check_manifest(path, original, updated, paths)
     check_locks(
-        before, after, actions=tuple(actions), action_files=upstream_action_files
+        before,
+        after,
+        now=opened_at,
+        actions=tuple(actions),
+        action_files=upstream_action_files,
     )
 
 
@@ -208,7 +220,10 @@ def check(repository: str, repo: dict, number: int, policy: dict, apply: bool) -
         )
     required_tests(repository, repo, pr, policy)
     files = [row for page in pages(f"{endpoint}/files?per_page=100") for row in page]
-    scan(repository, base, head, files, pr["changed_files"])
+    opened_at = datetime.fromisoformat(pr["created_at"])
+    if opened_at.tzinfo is None or opened_at > datetime.now(UTC):
+        raise ValueError("Invalid GitHub PR creation time")
+    scan(repository, base, head, files, pr["changed_files"], opened_at)
     current = api(endpoint)
     branch = quote(repo["default_branch"], safe="")
     tip = api(f"{prefix}/branches/{branch}")["commit"]["sha"]
@@ -216,7 +231,7 @@ def check(repository: str, repo: dict, number: int, policy: dict, apply: bool) -
         raise ValueError("PR or default branch changed during the scan")
     required_tests(repository, repo, current, policy)
     print(
-        f"#{number} {head}: release age, fresh OSV and required tests passed",
+        f"#{number} {head}: release age at PR creation, fresh OSV and required tests passed",
         flush=True,
     )
     if not apply:
